@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { getUserPlan } from '@/lib/feature-gate';
+import { withCache } from '@/lib/cache';
 
 export const runtime = 'edge';
 
@@ -20,14 +21,25 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const plan = await getUserPlan(session.user.id);
+    const plan = await withCache(
+      `user-tier:${session.user.id}`,
+      () => getUserPlan(session.user.id),
+      30_000
+    );
     
-    return NextResponse.json({
-      tier: plan?.ltd_tier || 1,
-      planType: plan?.plan_type || 'free',
-      credits: plan?.credits || 0,
-      monthlyLimit: plan?.monthly_credit_limit || 0,
-    });
+    return NextResponse.json(
+      {
+        tier: plan?.ltd_tier || 1,
+        planType: plan?.plan_type || 'free',
+        credits: plan?.credits || 0,
+        monthlyLimit: plan?.monthly_credit_limit || 0,
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=30, stale-while-revalidate=60',
+        },
+      }
+    );
 
   } catch (error: any) {
     console.error('Error fetching user tier:', error);

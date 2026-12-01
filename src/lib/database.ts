@@ -1,8 +1,11 @@
 import { Pool } from '@neondatabase/serverless'
 
-// Create a connection pool (Edge-compatible, uses fetch/WebSockets)
+// Keep pool connections short so Neon can scale to zero between requests.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  max: 1,
+  idleTimeoutMillis: 5_000,
+  connectionTimeoutMillis: 10_000,
 })
 
 // Export pool for use in other modules
@@ -87,41 +90,81 @@ export interface DiscountValidationResult {
   error_message?: string
 }
 
+const LOGIN_TOUCH_MS = 12 * 60 * 60 * 1000
+
 // Create or update user on login
 export async function upsertUser(userData: CreateUserData): Promise<User> {
+  const ensured = await ensureUserExists(userData)
+  return ensured.user
+}
+
+// Prefer this on dashboard loads: insert once, then skip writes unless the
+// profile changed or last_login is older than 12 hours.
+export async function ensureUserExists(
+  userData: CreateUserData
+): Promise<{ user: User; created: boolean; touched: boolean }> {
   const client = await pool.connect()
 
   try {
-    const query = `
-      INSERT INTO users (
-        id, google_id, email, name, image_url, last_login,
-        credits, plan_type, subscription_status, 
-        monthly_credit_limit, rollover_credits, stacked_codes,
-        credit_reset_date
+    const existing = await client.query(
+      'SELECT * FROM users WHERE google_id = $1 LIMIT 1',
+      [userData.google_id]
+    )
+
+    if (existing.rows.length === 0) {
+      const inserted = await client.query(
+        `INSERT INTO users (
+          id, google_id, email, name, image_url, last_login,
+          credits, plan_type, subscription_status,
+          monthly_credit_limit, rollover_credits, stacked_codes,
+          credit_reset_date
+        )
+        VALUES ($1, $1, $2, $3, $4, CURRENT_TIMESTAMP,
+                10, 'subscription', 'free',
+                10, 0, 0,
+                NULL)
+        RETURNING *`,
+        [
+          userData.google_id,
+          userData.email,
+          userData.name || null,
+          userData.image_url || null,
+        ]
       )
-      VALUES ($1, $1, $2, $3, $4, CURRENT_TIMESTAMP, 
-              10, 'subscription', 'free', 
-              10, 0, 0,
-              NULL)
-      ON CONFLICT (google_id)
-      DO UPDATE SET
-        email = EXCLUDED.email,
-        name = EXCLUDED.name,
-        image_url = EXCLUDED.image_url,
-        last_login = CURRENT_TIMESTAMP,
-        updated_at = CURRENT_TIMESTAMP
-      RETURNING *
-    `
+      return { user: inserted.rows[0] as User, created: true, touched: true }
+    }
 
-    const values = [
-      userData.google_id,  // Used for both id and google_id
-      userData.email,
-      userData.name || null,
-      userData.image_url || null
-    ]
+    const user = existing.rows[0] as User
+    const lastLoginMs = user.last_login ? new Date(user.last_login).getTime() : 0
+    const staleLogin = !lastLoginMs || Date.now() - lastLoginMs > LOGIN_TOUCH_MS
+    const profileChanged =
+      (userData.email && userData.email !== user.email) ||
+      (userData.name && userData.name !== user.name) ||
+      (userData.image_url && userData.image_url !== user.image_url)
 
-    const result = await client.query(query, values)
-    return result.rows[0] as User
+    if (!staleLogin && !profileChanged) {
+      return { user, created: false, touched: false }
+    }
+
+    const updated = await client.query(
+      `UPDATE users
+       SET email = COALESCE($2, email),
+           name = COALESCE($3, name),
+           image_url = COALESCE($4, image_url),
+           last_login = CASE WHEN $5 THEN CURRENT_TIMESTAMP ELSE last_login END,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE google_id = $1
+       RETURNING *`,
+      [
+        userData.google_id,
+        userData.email || null,
+        userData.name || null,
+        userData.image_url || null,
+        staleLogin,
+      ]
+    )
+
+    return { user: updated.rows[0] as User, created: false, touched: true }
   } finally {
     client.release()
   }
@@ -205,18 +248,93 @@ export async function getUserStats() {
   const client = await pool.connect()
 
   try {
-    const queries = await Promise.all([
-      client.query('SELECT COUNT(*) as total_users FROM users'),
-      client.query('SELECT COUNT(*) as active_today FROM users WHERE last_login >= CURRENT_DATE'),
-      client.query('SELECT COUNT(*) as new_this_week FROM users WHERE created_at >= CURRENT_DATE - INTERVAL \'7 days\''),
-      client.query('SELECT COUNT(*) as new_this_month FROM users WHERE created_at >= CURRENT_DATE - INTERVAL \'30 days\'')
-    ])
+    const result = await client.query(`
+      SELECT
+        COUNT(*)::int AS total_users,
+        COUNT(*) FILTER (WHERE last_login >= CURRENT_DATE)::int AS active_today,
+        COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '7 days')::int AS new_this_week,
+        COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '30 days')::int AS new_this_month
+      FROM users
+    `)
+
+    const row = result.rows[0]
+    return {
+      totalUsers: row.total_users || 0,
+      activeToday: row.active_today || 0,
+      newThisWeek: row.new_this_week || 0,
+      newThisMonth: row.new_this_month || 0,
+    }
+  } finally {
+    client.release()
+  }
+}
+
+// One connection for the signed-in dashboard homepage.
+export async function getDashboardBootstrap(googleId: string, includeAdminStats: boolean = false) {
+  const client = await pool.connect()
+
+  try {
+    const userResult = await client.query(
+      `SELECT
+         id,
+         credits,
+         plan_type,
+         ltd_tier,
+         monthly_credit_limit,
+         onboarding_completed,
+         onboarding_step,
+         onboarding_skipped,
+         onboarding_completed_at
+       FROM users
+       WHERE google_id = $1
+       LIMIT 1`,
+      [googleId]
+    )
+
+    if (userResult.rows.length === 0) {
+      return null
+    }
+
+    const user = userResult.rows[0]
+    const postsResult = await client.query(
+      `SELECT *
+       FROM posts
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 20`,
+      [user.id]
+    )
+
+    let adminStats = null
+    if (includeAdminStats) {
+      const statsResult = await client.query(`
+        SELECT
+          COUNT(*)::int AS total_users,
+          COUNT(*) FILTER (WHERE last_login >= CURRENT_DATE)::int AS active_today,
+          COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '7 days')::int AS new_this_week,
+          COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '30 days')::int AS new_this_month
+        FROM users
+      `)
+      const row = statsResult.rows[0]
+      adminStats = {
+        totalUsers: row.total_users || 0,
+        activeToday: row.active_today || 0,
+        newThisWeek: row.new_this_week || 0,
+        newThisMonth: row.new_this_month || 0,
+      }
+    }
 
     return {
-      totalUsers: parseInt(queries[0].rows[0].total_users),
-      activeToday: parseInt(queries[1].rows[0].active_today),
-      newThisWeek: parseInt(queries[2].rows[0].new_this_week),
-      newThisMonth: parseInt(queries[3].rows[0].new_this_month)
+      credits: user.credits || 0,
+      tier: user.ltd_tier || 1,
+      planType: user.plan_type || 'free',
+      monthlyLimit: user.monthly_credit_limit || 0,
+      onboardingCompleted: Boolean(user.onboarding_completed),
+      onboardingStep: user.onboarding_step || 0,
+      onboardingSkipped: Boolean(user.onboarding_skipped),
+      onboardingCompletedAt: user.onboarding_completed_at,
+      posts: postsResult.rows,
+      adminStats,
     }
   } finally {
     client.release()

@@ -14,6 +14,21 @@ export function NotificationBell() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  const fetchUnreadSummary = useCallback(async () => {
+    try {
+      const response = await fetch("/api/notifications/list?summary=1", {
+        cache: "no-store",
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setUnreadCount(data.unreadCount || 0);
+      }
+    } catch (error) {
+      console.error("Error fetching notification summary:", error);
+    }
+  }, []);
+
   const fetchNotifications = useCallback(async () => {
     try {
       const response = await fetch("/api/notifications/list", {
@@ -31,8 +46,8 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
+    fetchUnreadSummary();
+  }, [fetchUnreadSummary]);
 
   const handleToggle = () => {
     const nextOpen = !isOpen;

@@ -6,8 +6,7 @@
     },
     {
       "path": "/api/emails/automation?secret=$EMAIL_AUTOMATION_SECRET&type=all",
-      "schedule": "0 9 * * *"
+      "schedule": "0 9 * * 1"
     }
   ]
 }
-

@@ -67,72 +67,40 @@ export default function DashboardPage() {
     email: 0
   });
 
-  // Fetch real data on component mount
+  // One bootstrap call instead of credits/tier/onboarding/history/stats fan-out
   useEffect(() => {
     fetchDashboardData();
-    checkOnboardingStatus();
   }, []);
-
-  const checkOnboardingStatus = async () => {
-    try {
-      const [onboardingRes, tierRes] = await Promise.all([
-        fetch('/api/onboarding/status'),
-        fetch('/api/user/tier')
-      ]);
-
-      if (onboardingRes.ok) {
-        const onboardingData = await onboardingRes.json();
-        if (!onboardingData.onboardingCompleted) {
-          setShowOnboarding(true);
-        }
-      }
-
-      if (tierRes.ok) {
-        const tierData = await tierRes.json();
-        setUserTier(tierData.tier || 1);
-      }
-    } catch (error) {
-      console.error('Error checking onboarding status:', error);
-    }
-  };
 
   const fetchDashboardData = async () => {
     setIsLoading(true);
     try {
-      // Parallelize all API calls for better performance
-      const [creditsResponse, statsResponse, activityResponse, trendsResponse] = await Promise.allSettled([
-        fetch('/api/credits'),
-        fetch('/api/users/stats'),
-        fetch('/api/history'),
-        fetch('/api/trends?platform=all&category=all&timeRange=24')
+      const [bootstrapResponse, trendsResponse] = await Promise.allSettled([
+        fetch('/api/dashboard/bootstrap'),
+        fetch('/api/trends?platform=all&category=all&timeRange=24'),
       ]);
 
-      // Handle credits response
-      if (creditsResponse.status === 'fulfilled' && creditsResponse.value.ok) {
-        const creditsData = await creditsResponse.value.json();
-        setUserCredits(creditsData.credits || 0);
-      }
+      if (bootstrapResponse.status === 'fulfilled' && bootstrapResponse.value.ok) {
+        const data = await bootstrapResponse.value.json();
+        setUserCredits(data.credits || 0);
+        setUserTier(data.tier || 1);
+        setIsAdmin(Boolean(data.isAdmin));
+        setShowOnboarding(!data.onboardingCompleted);
 
-      // Handle stats response
-      if (statsResponse.status === 'fulfilled' && statsResponse.value.ok) {
-        const statsData = await statsResponse.value.json();
-        setUserStats(statsData);
-      }
+        if (data.adminStats) {
+          setUserStats(data.adminStats);
+        }
 
-      // Handle activity response
-      if (activityResponse.status === 'fulfilled' && activityResponse.value.ok) {
-        const activityData = await activityResponse.value.json();
-        setRecentActivity(activityData.posts || []);
-        
-        // Calculate content stats from recent activity
-        const posts = activityData.posts || [];
+        const posts = data.posts || [];
+        setRecentActivity(posts);
+
         const totalPosts = posts.length;
         const totalCreditsUsed = posts.reduce((sum: number, post: any) => sum + (post.credits_used || 1), 0);
-        const hoursSaved = totalPosts * 2; // Assume 2 hours saved per post
-        const avgEngagement = posts.length > 0 ? 
-          posts.reduce((sum: number, post: any) => sum + (post.engagement || 0), 0) / posts.length : 0;
-        
-        // Calculate platform distribution
+        const hoursSaved = totalPosts * 2;
+        const avgEngagement = posts.length > 0
+          ? posts.reduce((sum: number, post: any) => sum + (post.engagement || 0), 0) / posts.length
+          : 0;
+
         const platformCounts = posts.reduce((acc: any, post: any) => {
           const platform = post.platform?.toLowerCase();
           if (platform === 'twitter' || platform === 'x') {
@@ -146,18 +114,16 @@ export default function DashboardPage() {
           }
           return acc;
         }, { twitter: 0, linkedin: 0, instagram: 0, email: 0 });
-        
+
         setContentStats({
           postsGenerated: totalPosts,
           creditsUsed: totalCreditsUsed,
-          hoursSaved: hoursSaved,
-          engagementRate: Math.round(avgEngagement)
+          hoursSaved,
+          engagementRate: Math.round(avgEngagement),
         });
-        
         setPlatformStats(platformCounts);
       }
 
-      // Handle trends response
       if (trendsResponse.status === 'fulfilled' && trendsResponse.value.ok) {
         const trendsData = await trendsResponse.value.json();
         setTrendingTopics(trendsData.topics?.slice(0, 3) || []);
