@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { createChatCompletion, type ChatMessage } from '@/lib/openrouter';
+import { generateChatReply } from '@/lib/chat-reply';
 import { incrementMessageCount, checkUsageLimits } from '@/lib/usage-tracking';
-import { deductCredits, getUserCredits } from '@/lib/database';
-import { getUserPlan } from '@/lib/feature-gate';
-import { checkChatLimit, incrementChatUsage } from '@/lib/tier-usage';
+import { refundChatCredit, reserveChatCredit } from '@/lib/database';
+import { incrementChatUsage } from '@/lib/tier-usage';
 
 export const runtime = 'edge';
 
 export async function POST(request: NextRequest) {
+  let reserved = false;
+  let googleId = '';
+
   try {
-    // Check authentication
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json(
@@ -19,71 +20,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const userId = session.user.id;
+    googleId = session.user.id;
 
-    // 🔒 TIER 3+ FEATURE - Check tier access
-    const plan = await getUserPlan(userId);
-    
-    if (plan?.plan_type === 'ltd') {
-      const userTier = plan.ltd_tier || 1;
-      
-      // Check tier access (Tier 3+)
-      if (userTier < 3) {
-        return NextResponse.json({
-          error: 'Tier 3+ Required',
-          message: 'AI Chat Assistant is a Tier 3+ feature. Upgrade to unlock 200 messages/month.',
-          code: 'TIER_RESTRICTED',
-          currentTier: userTier,
-          requiredTier: 3,
-          upgradeUrl: '/redeem'
-        }, { status: 403 });
-      }
-
-      // Check monthly chat message limit
-      const limitCheck = await checkChatLimit(userId, userTier);
-      
-      if (!limitCheck.allowed) {
-        return NextResponse.json({
-          error: 'Chat Limit Reached',
-          message: limitCheck.reason,
-          code: 'LIMIT_EXCEEDED',
-          current: limitCheck.current,
-          limit: limitCheck.limit,
-          tier: userTier
-        }, { status: 429 });
-      }
-    }
-
-    // Check credits first
-    const currentCredits = await getUserCredits(userId);
-    if (currentCredits < 1) {
-      return NextResponse.json(
-        {
-          error: 'Insufficient credits. You need at least 1 credit to send a message.',
-          code: 'INSUFFICIENT_CREDITS',
-          credits: currentCredits
-        },
-        { status: 402 }
-      );
-    }
-
-    // Check usage limits
-    const usageLimits = checkUsageLimits(userId);
-    if (!usageLimits.canSendMessage) {
-      return NextResponse.json(
-        {
-          error: 'Usage limit exceeded. Please try again tomorrow or upgrade your plan.',
-          code: 'USAGE_LIMIT_EXCEEDED'
-        },
-        { status: 429 }
-      );
-    }
-
-    // Parse request body
     const body = await request.json();
-    const { messages, temperature, max_tokens } = body;
+    const { messages } = body;
 
-    // Validate messages
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json(
         { error: 'Messages array is required and cannot be empty' },
@@ -91,7 +32,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate message format
     for (const message of messages) {
       if (!message.role || !message.content) {
         return NextResponse.json(
@@ -107,55 +47,85 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Add system message if not present
-    const systemMessage: ChatMessage = {
-      role: 'system',
-      content: 'You are a helpful AI assistant integrated into an AI SAAS platform. Be helpful, accurate, and concise in your responses.'
-    };
-
-    const finalMessages: ChatMessage[] = messages[0]?.role === 'system' 
-      ? messages 
-      : [systemMessage, ...messages];
-
-    // Deduct credits before making the API call
-    const creditResult = await deductCredits(userId, 1);
-    if (!creditResult.success) {
+    const usageLimits = checkUsageLimits(googleId);
+    if (!usageLimits.canSendMessage) {
       return NextResponse.json(
         {
-          error: 'Failed to deduct credits. Please try again.',
-          code: 'CREDIT_DEDUCTION_FAILED',
-          credits: creditResult.newBalance
+          error: 'Usage limit exceeded. Please try again tomorrow or upgrade your plan.',
+          code: 'USAGE_LIMIT_EXCEEDED'
         },
-        { status: 402 }
+        { status: 429 }
       );
     }
 
-    // Call OpenRouter API
-    const completion = await createChatCompletion(finalMessages, {
-      temperature: temperature || 0.7,
-      max_tokens: max_tokens || 1000,
-    });
-
-    // Track usage
-    const tokensUsed = completion.usage?.total_tokens || 0;
-    incrementMessageCount(userId, tokensUsed);
-
-    // Track AI chat message count for tier limits
-    if (plan?.plan_type === 'ltd') {
-      await incrementChatUsage(userId, 1);
+    const credit = await reserveChatCredit(googleId);
+    if (!credit.ok) {
+      if (credit.code === 'TIER_RESTRICTED') {
+        return NextResponse.json({
+          error: 'Tier 3+ Required',
+          message: credit.reason,
+          code: 'TIER_RESTRICTED',
+          currentTier: credit.currentTier,
+          requiredTier: credit.requiredTier,
+          upgradeUrl: '/redeem'
+        }, { status: 403 });
+      }
+      if (credit.code === 'LIMIT_EXCEEDED') {
+        return NextResponse.json({
+          error: 'Chat Limit Reached',
+          message: credit.reason,
+          code: 'LIMIT_EXCEEDED',
+          current: credit.current,
+          limit: credit.limit,
+          tier: credit.currentTier
+        }, { status: 429 });
+      }
+      if (credit.code === 'INSUFFICIENT_CREDITS') {
+        return NextResponse.json(
+          {
+            error: 'Insufficient credits. You need at least 1 credit to send a message.',
+            code: 'INSUFFICIENT_CREDITS',
+            credits: credit.credits
+          },
+          { status: 402 }
+        );
+      }
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Return the response with updated credits
-    return NextResponse.json({
-      message: completion.choices[0]?.message,
-      usage: completion.usage,
-      model: completion.model,
-      credits: creditResult.newBalance,
-    });
+    reserved = true;
 
+    let reply;
+    try {
+      reply = await generateChatReply(messages);
+    } catch (aiError) {
+      await refundChatCredit(googleId);
+      reserved = false;
+      throw aiError;
+    }
+
+    reserved = false;
+    incrementMessageCount(googleId, reply.tokens);
+    if (credit.planType === 'ltd') {
+      await incrementChatUsage(credit.userId, 1);
+    }
+
+    return NextResponse.json({
+      message: { role: 'assistant', content: reply.content },
+      usage: { total_tokens: reply.tokens },
+      model: reply.model,
+      credits: credit.credits,
+    });
   } catch (error) {
     console.error('Chat API error:', error);
-    
+    if (reserved && googleId) {
+      try {
+        await refundChatCredit(googleId);
+      } catch (refundError) {
+        console.error('Failed to refund chat credit:', refundError);
+      }
+    }
+
     if (error instanceof Error) {
       return NextResponse.json(
         { error: error.message },
@@ -170,7 +140,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// Handle OPTIONS for CORS
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 200,

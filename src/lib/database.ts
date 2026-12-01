@@ -358,6 +358,122 @@ export async function getUserCredits(googleId: string): Promise<number> {
   }
 }
 
+export type ChatCreditResult =
+  | {
+      ok: true
+      userId: string
+      planType: string | null
+      tier: number
+      credits: number
+    }
+  | {
+      ok: false
+      code: 'NOT_FOUND' | 'TIER_RESTRICTED' | 'LIMIT_EXCEEDED' | 'INSUFFICIENT_CREDITS'
+      credits?: number
+      currentTier?: number
+      requiredTier?: number
+      current?: number
+      limit?: number
+      reason?: string
+    }
+
+// Check plan, monthly chat limit, and deduct 1 credit in one transaction.
+// The connection is released before any model call.
+export async function reserveChatCredit(googleId: string): Promise<ChatCreditResult> {
+  const client = await pool.connect()
+  const monthYear = new Date().toISOString().slice(0, 7)
+
+  try {
+    await client.query('BEGIN')
+
+    const userResult = await client.query(
+      `SELECT id, plan_type, ltd_tier, credits
+       FROM users
+       WHERE google_id = $1
+       FOR UPDATE`,
+      [googleId]
+    )
+
+    if (userResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return { ok: false, code: 'NOT_FOUND' }
+    }
+
+    const user = userResult.rows[0]
+    const tier = Number(user.ltd_tier || 1)
+    const isLtd = user.plan_type === 'ltd'
+
+    if (isLtd && tier < 3) {
+      await client.query('ROLLBACK')
+      return {
+        ok: false,
+        code: 'TIER_RESTRICTED',
+        currentTier: tier,
+        requiredTier: 3,
+        credits: user.credits,
+        reason: 'AI Chat Assistant is a Tier 3+ feature. Upgrade to unlock 200 messages/month.',
+      }
+    }
+
+    if (isLtd && tier < 4) {
+      const usageResult = await client.query(
+        `SELECT message_count
+         FROM user_monthly_chat_usage
+         WHERE user_id = $1 AND month_year = $2`,
+        [user.id, monthYear]
+      )
+      const current = usageResult.rows[0]?.message_count || 0
+      if (current >= 200) {
+        await client.query('ROLLBACK')
+        return {
+          ok: false,
+          code: 'LIMIT_EXCEEDED',
+          current,
+          limit: 200,
+          currentTier: tier,
+          reason: `Monthly chat limit reached (200 messages/month for Tier ${tier})`,
+        }
+      }
+    }
+
+    if ((user.credits || 0) < 1) {
+      await client.query('ROLLBACK')
+      return { ok: false, code: 'INSUFFICIENT_CREDITS', credits: user.credits || 0 }
+    }
+
+    const update = await client.query(
+      `UPDATE users
+       SET credits = credits - 1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING credits`,
+      [user.id]
+    )
+
+    await client.query('COMMIT')
+    return {
+      ok: true,
+      userId: String(user.id),
+      planType: user.plan_type ?? null,
+      tier,
+      credits: update.rows[0].credits,
+    }
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+export async function refundChatCredit(googleId: string, amount: number = 1): Promise<void> {
+  await pool.query(
+    `UPDATE users
+     SET credits = credits + $1, updated_at = CURRENT_TIMESTAMP
+     WHERE google_id = $2`,
+    [amount, googleId]
+  )
+}
+
 // Deduct credits from user (for AI chat usage)
 export async function deductCredits(googleId: string, amount: number = 1): Promise<{ success: boolean; newBalance: number }> {
   const client = await pool.connect()
@@ -3119,6 +3235,71 @@ export async function addMessage(data: CreateMessageData): Promise<ChatMessage> 
     return result.rows[0];
   } finally {
     client.release();
+  }
+}
+
+// Save the user turn and return a short recent history on one connection.
+export async function saveUserMessageAndHistory(
+  googleId: string,
+  conversationId: number,
+  content: string,
+  historyLimit: number = 8
+): Promise<{ userMessage: ChatMessage; history: Array<{ role: 'user' | 'assistant'; content: string }> } | null> {
+  const client = await pool.connect()
+
+  try {
+    await client.query('BEGIN')
+
+    const userResult = await client.query(
+      'SELECT id FROM users WHERE google_id = $1',
+      [googleId]
+    )
+    if (userResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return null
+    }
+
+    const userId = userResult.rows[0].id
+    const conversation = await client.query(
+      'SELECT id FROM chat_conversations WHERE id = $1 AND user_id = $2',
+      [conversationId, userId]
+    )
+    if (conversation.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return null
+    }
+
+    const inserted = await client.query(
+      `INSERT INTO chat_messages (conversation_id, role, content, tokens_used)
+       VALUES ($1, 'user', $2, $3)
+       RETURNING *`,
+      [conversationId, content, Math.ceil(content.length / 4)]
+    )
+
+    const historyResult = await client.query(
+      `SELECT role, content
+       FROM chat_messages
+       WHERE conversation_id = $1 AND role IN ('user', 'assistant')
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      [conversationId, historyLimit]
+    )
+
+    await client.query('COMMIT')
+
+    const history = historyResult.rows
+      .reverse()
+      .map((row) => ({
+        role: row.role as 'user' | 'assistant',
+        content: row.content as string,
+      }))
+
+    return { userMessage: inserted.rows[0], history }
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
   }
 }
 

@@ -49,29 +49,35 @@ export default function ChatPageNew() {
   const [showHistory, setShowHistory] = useState(false);
   const [showPromptLibrary, setShowPromptLibrary] = useState(false);
   const [showContext, setShowContext] = useState(false);
+  const [historyRevision, setHistoryRevision] = useState(0);
 
   // Scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Create new conversation
+  const createConversation = async () => {
+    const response = await fetch('/api/chat/conversations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'New Conversation' }),
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to create conversation');
+    }
+
+    const data = await response.json();
+    setCurrentConversationId(data.conversation.id);
+    setConversationTitle(data.conversation.title);
+    setMessages([]);
+    return data.conversation.id as number;
+  };
+
   const handleNewConversation = async () => {
     try {
-      const response = await fetch('/api/chat/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'New Conversation' }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to create conversation');
-      }
-
-      const data = await response.json();
-      setCurrentConversationId(data.conversation.id);
-      setConversationTitle(data.conversation.title);
-      setMessages([]);
+      await createConversation();
+      setHistoryRevision((value) => value + 1);
       toast.success('New conversation started');
     } catch (error) {
       console.error('Error creating conversation:', error);
@@ -103,34 +109,20 @@ export default function ChatPageNew() {
 
   // Send message
   const handleSendMessage = async () => {
-    if (!inputMessage.trim()) return;
-
-    // If no conversation exists, create one first
-    if (!currentConversationId) {
-      await handleNewConversation();
-      // Wait a bit for conversation to be created
-      await new Promise(resolve => setTimeout(resolve, 500));
-    }
-
-    if (!currentConversationId) {
-      toast.error('Please create a conversation first');
-      return;
-    }
+    if (!inputMessage.trim() || loading) return;
 
     const userMessageContent = inputMessage.trim();
     setInputMessage('');
     setLoading(true);
 
     try {
+      const conversationId = currentConversationId ?? await createConversation();
       const response = await fetch(
-        `/api/chat/conversations/${currentConversationId}/messages`,
+        `/api/chat/conversations/${conversationId}/messages`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            message: userMessageContent,
-            includeContext: true 
-          }),
+          body: JSON.stringify({ message: userMessageContent }),
         }
       );
 
@@ -167,8 +159,10 @@ export default function ChatPageNew() {
         data.userMessage,
         data.assistantMessage
       ]);
+      setHistoryRevision((value) => value + 1);
     } catch (error) {
       console.error('Error sending message:', error);
+      setInputMessage(userMessageContent);
       toast.error(error instanceof Error ? error.message : 'Failed to send message');
     } finally {
       setLoading(false);
@@ -201,13 +195,6 @@ export default function ChatPageNew() {
     toast.success('Prompt saved to library!');
   };
 
-  // Auto-create conversation on mount if none exists
-  useEffect(() => {
-    if (!currentConversationId) {
-      handleNewConversation();
-    }
-  }, []);
-
   return (
     <>
       <div className="h-[calc(100vh-80px)] md:h-[calc(100vh-120px)] flex gap-0 md:gap-6">
@@ -217,6 +204,7 @@ export default function ChatPageNew() {
             currentConversationId={currentConversationId}
             onSelectConversation={handleSelectConversation}
             onNewConversation={handleNewConversation}
+            revision={historyRevision}
           />
         </div>
 
@@ -241,6 +229,7 @@ export default function ChatPageNew() {
                   handleNewConversation();
                   setShowHistory(false);
                 }}
+                revision={historyRevision}
               />
             </div>
           </div>

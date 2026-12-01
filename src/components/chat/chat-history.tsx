@@ -36,13 +36,15 @@ interface ChatHistoryProps {
   onSelectConversation: (conversationId: number) => void;
   onNewConversation: () => void;
   className?: string;
+  revision?: number;
 }
 
 export function ChatHistory({
   currentConversationId,
   onSelectConversation,
   onNewConversation,
-  className
+  className,
+  revision = 0
 }: ChatHistoryProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [filteredConversations, setFilteredConversations] = useState<Conversation[]>([]);
@@ -52,7 +54,7 @@ export function ChatHistory({
 
   useEffect(() => {
     fetchConversations();
-  }, [showArchived]);
+  }, [showArchived, revision]);
 
   useEffect(() => {
     // Filter conversations based on search query
