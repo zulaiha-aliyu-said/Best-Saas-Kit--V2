@@ -198,7 +198,7 @@ export default function ViralHookGenerator() {
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="e.g., content marketing, AI automation, personal branding..."
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 caret-gray-900 placeholder:text-gray-500 focus:border-transparent focus:ring-2 focus:ring-purple-500 transition-all"
                 onKeyPress={(e) => e.key === 'Enter' && handleGenerate()}
               />
             </div>
@@ -216,7 +216,7 @@ export default function ViralHookGenerator() {
                   const newNiche = NICHES[e.target.value as keyof typeof NICHES][0].value;
                   setNiche(newNiche);
                 }}
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-purple-500 transition-all"
               >
                 {PLATFORMS.map((p) => (
                   <option key={p.value} value={p.value}>
@@ -234,7 +234,7 @@ export default function ViralHookGenerator() {
               <select
                 value={niche}
                 onChange={(e) => setNiche(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-purple-500 transition-all"
               >
                 {NICHES[platform as keyof typeof NICHES].map((n) => (
                   <option key={n.value} value={n.value}>
