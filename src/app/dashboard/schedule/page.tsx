@@ -113,6 +113,7 @@ interface ScheduledPost {
 
 export default function SchedulePage(){
   const [date, setDate] = useState<Date | undefined>(undefined);
+  const [calendarMonth, setCalendarMonth] = useState<Date | undefined>(undefined);
   const [selectedPlatform, setSelectedPlatform] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(false);
   const [isQuickScheduleOpen, setIsQuickScheduleOpen] = useState(false);
@@ -157,7 +158,9 @@ export default function SchedulePage(){
 
 
   useEffect(() => {
-    setDate(new Date());
+    const today = new Date();
+    setDate(today);
+    setCalendarMonth(today);
     loadSavedCaptions();
     loadCaptionTemplates();
     fetchScheduledPosts();
@@ -1054,22 +1057,57 @@ export default function SchedulePage(){
                     <CalendarIcon className="w-5 h-5 text-white" />
               </div>
               <div>
-                    <CardTitle className="text-lg font-semibold">December 2024</CardTitle>
+                    <CardTitle className="text-lg font-semibold">
+                      {calendarMonth
+                        ? calendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })
+                        : "Calendar"}
+                    </CardTitle>
                     <CardDescription>Click on any date to schedule posts</CardDescription>
               </div>
             </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover:bg-purple-50">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 hover:bg-purple-50"
+                    aria-label="Previous month"
+                    onClick={() =>
+                      setCalendarMonth((current) => {
+                        const base = current ?? new Date();
+                        return new Date(base.getFullYear(), base.getMonth() - 1, 1);
+                      })
+                    }
+                  >
                     <ChevronLeft className="h-4 w-4" />
               </Button>
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover:bg-purple-50">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 hover:bg-purple-50"
+                    aria-label="Next month"
+                    onClick={() =>
+                      setCalendarMonth((current) => {
+                        const base = current ?? new Date();
+                        return new Date(base.getFullYear(), base.getMonth() + 1, 1);
+                      })
+                    }
+                  >
                     <ChevronRight className="h-4 w-4" />
               </Button>
                 </div>
             </div>
           </CardHeader>
-            <CardContent className="pt-0 pb-6">
-            <Calendar mode="single" selected={date} onSelect={setDate} className="rounded-lg" />
+            <CardContent className="flex justify-center pt-0 pb-6">
+            <Calendar
+              mode="single"
+              selected={date}
+              onSelect={setDate}
+              month={calendarMonth}
+              onMonthChange={setCalendarMonth}
+              hideNavigation
+              className="rounded-lg"
+              classNames={{ month_caption: "sr-only" }}
+            />
           </CardContent>
         </Card>
         </motion.div>
@@ -1185,7 +1223,7 @@ export default function SchedulePage(){
                     </div>
                     <div>
                       <p className="font-semibold text-sm">{action.title}</p>
-                      <p className="text-xs text-muted-foreground">{action.desc}</p>
+                      <p className="text-xs text-gray-600">{action.desc}</p>
                     </div>
                   </div>
                   <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-current transition-colors duration-200" />
@@ -1209,7 +1247,7 @@ export default function SchedulePage(){
             </CardHeader>
             <CardContent className="space-y-4 pt-0 pb-6">
               <div className="flex items-center justify-between p-3 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30 rounded-xl">
-                <span className="text-sm font-medium text-foreground">Total Posts</span>
+                <span className="text-sm font-medium text-gray-900">Total Posts</span>
                 <span className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">12</span>
               </div>
               <div className="space-y-3">
@@ -1461,7 +1499,7 @@ export default function SchedulePage(){
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ duration: 0.3, delay: idx * 0.1 }}
-                        className={`p-4 rounded-xl border-2 transition-all duration-200 hover:shadow-md cursor-pointer ${
+                        className={`p-4 rounded-xl border-2 text-gray-900 transition-all duration-200 hover:shadow-md cursor-pointer ${
                           slot.score > 85 ? 'bg-green-50 border-green-200' :
                           slot.score > 75 ? 'bg-blue-50 border-blue-200' :
                           'bg-purple-50 border-purple-200'
@@ -1472,7 +1510,7 @@ export default function SchedulePage(){
                         }}
                       >
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-xl font-bold">{slot.timeString}</span>
+                          <span className="text-xl font-bold text-gray-900">{slot.timeString}</span>
                           <div className="flex items-center gap-2">
                             <Badge className={`text-xs ${
                               slot.score > 85 ? 'bg-green-100 text-green-700' :
@@ -1484,9 +1522,9 @@ export default function SchedulePage(){
                             <ArrowUpRight className="w-4 h-4 text-muted-foreground" />
                   </div>
                   </div>
-                        <p className="text-sm text-muted-foreground mb-3">{slot.description}</p>
+                        <p className="text-sm text-gray-600 mb-3">{slot.description}</p>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-medium text-muted-foreground">Best for:</span>
+                          <span className="text-xs font-medium text-gray-600">Best for:</span>
                           {slot.platforms.map((platform: string, i: number) => {
                             const platformInfo = getPlatformInfo(platform);
                             return (
@@ -1607,15 +1645,15 @@ export default function SchedulePage(){
             { icon: '🎯', title: 'AI optimization applied', desc: '3 posts automatically rescheduled for optimal timing', time: '1 hour ago', color: 'bg-purple-50 border-purple-200' },
             { icon: '⚠️', title: 'Scheduling conflict resolved', desc: 'Instagram post moved to avoid overlapping with Twitter', time: '2 hours ago', color: 'bg-yellow-50 border-yellow-200' },
           ].map((activity, idx) => (
-            <div key={idx} className={`flex items-start justify-between p-2.5 rounded-lg border ${activity.color}`}>
+            <div key={idx} className={`flex items-start justify-between p-2.5 rounded-lg border text-gray-900 ${activity.color}`}>
               <div className="flex items-start gap-2.5">
                 <span className="text-lg">{activity.icon}</span>
                 <div>
-                  <p className="font-semibold text-sm">{activity.title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{activity.desc}</p>
+                  <p className="font-semibold text-sm text-gray-900">{activity.title}</p>
+                  <p className="text-xs text-gray-600 mt-0.5">{activity.desc}</p>
                 </div>
               </div>
-              <span className="text-xs text-muted-foreground whitespace-nowrap">{activity.time}</span>
+              <span className="text-xs text-gray-500 whitespace-nowrap">{activity.time}</span>
             </div>
           ))}
         </CardContent>
@@ -1707,7 +1745,7 @@ export default function SchedulePage(){
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.3, delay: index * 0.1 }}
                     >
-                      <Card className="hover:shadow-lg transition-all duration-200 border-0 bg-white group">
+                      <Card className="hover:shadow-lg transition-all duration-200 border-0 bg-white text-gray-900 group">
                         <CardContent className="p-6">
                       <div className="flex items-start gap-4">
                         {/* Platform Icon */}
@@ -1758,7 +1796,7 @@ export default function SchedulePage(){
                             </DropdownMenu>
                           </div>
 
-                              <p className="text-sm text-foreground line-clamp-3 mb-4 leading-relaxed">
+                              <p className="text-sm text-gray-900 line-clamp-3 mb-4 leading-relaxed">
                             {post.content}
                           </p>
 
@@ -1966,10 +2004,10 @@ export default function SchedulePage(){
           </DialogHeader>
           <div className="flex h-[85vh]">
             {/* Left Sidebar - Account Selection */}
-            <div className="w-80 bg-gray-50 border-r border-gray-200 p-6">
+            <div className="w-80 bg-gray-50 border-r border-gray-200 p-6 text-gray-900">
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-lg font-semibold text-foreground mb-4">Platform Selection</h3>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Platform Selection</h3>
                   <div className="space-y-3">
                     <div className="p-3 bg-white rounded-lg border border-gray-200">
                       <div className="flex items-center space-x-3">
@@ -1979,8 +2017,8 @@ export default function SchedulePage(){
                           </span>
                         </div>
                         <div className="flex-1">
-                          <p className="font-medium text-foreground capitalize">{postPlatform}</p>
-                          <p className="text-sm text-muted-foreground">Selected Platform</p>
+                          <p className="font-medium text-gray-900 capitalize">{postPlatform}</p>
+                          <p className="text-sm text-gray-500">Selected Platform</p>
                         </div>
                         <div className="w-5 h-5 rounded-full border-2 border-green-500 flex items-center justify-center">
                           <div className="w-3 h-3 rounded-full bg-green-500"></div>
@@ -2006,7 +2044,7 @@ export default function SchedulePage(){
 
                 {/* Media Upload */}
                 <div>
-                  <h4 className="text-sm font-medium text-foreground mb-3">Media</h4>
+                  <h4 className="text-sm font-medium text-gray-900 mb-3">Media</h4>
                   <div
                     className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors ${
                       isDragOverMedia
@@ -2025,7 +2063,7 @@ export default function SchedulePage(){
                       variant="outline"
                       size="sm"
                       onClick={() => document.getElementById('media-upload')?.click()}
-                      className="text-xs"
+                      className="bg-white text-xs text-gray-900 hover:bg-gray-50"
                     >
                       Choose Files
                     </Button>
@@ -2059,7 +2097,7 @@ export default function SchedulePage(){
 
                 {/* Post Options */}
                 <div>
-                  <h4 className="text-sm font-medium text-foreground mb-3">Options</h4>
+                  <h4 className="text-sm font-medium text-gray-900 mb-3">Options</h4>
                   <div className="space-y-3">
                     <div className="flex items-center space-x-2">
                       <Switch
@@ -2069,7 +2107,7 @@ export default function SchedulePage(){
                           setPostOptions({ ...postOptions, tagPeople: checked })
                         }
                       />
-                      <Label htmlFor="tag-people" className="text-sm text-foreground">
+                      <Label htmlFor="tag-people" className="text-sm text-gray-900">
                         Tag people
                       </Label>
                     </div>
@@ -2081,7 +2119,7 @@ export default function SchedulePage(){
                           setPostOptions({ ...postOptions, addLocation: checked })
                         }
                       />
-                      <Label htmlFor="add-location" className="text-sm text-foreground">
+                      <Label htmlFor="add-location" className="text-sm text-gray-900">
                         Add location
                       </Label>
                     </div>
@@ -2170,13 +2208,14 @@ export default function SchedulePage(){
                 </div>
 
                 {/* Schedule Section */}
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <h4 className="text-sm font-medium text-foreground mb-3">Schedule</h4>
+                <div className="bg-gray-50 rounded-lg p-4 text-gray-900">
+                  <h4 className="text-sm font-medium text-gray-900 mb-3">Schedule</h4>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label className="text-xs text-muted-foreground mb-1 block">Date</Label>
+                      <Label className="text-xs text-gray-600 mb-1 block">Date</Label>
                       <Input
                         type="date"
+                        className="bg-white text-gray-900"
                         value={scheduledDateTime ? scheduledDateTime.toISOString().split('T')[0] : ''}
                         onChange={(e) => {
                           const date = e.target.value;
@@ -2186,9 +2225,10 @@ export default function SchedulePage(){
                       />
                     </div>
                     <div>
-                      <Label className="text-xs text-muted-foreground mb-1 block">Time</Label>
+                      <Label className="text-xs text-gray-600 mb-1 block">Time</Label>
                       <Input
                         type="time"
+                        className="bg-white text-gray-900"
                         value={scheduledDateTime ? scheduledDateTime.toTimeString().slice(0, 5) : ''}
                         onChange={(e) => {
                           const time = e.target.value;
@@ -2222,10 +2262,10 @@ export default function SchedulePage(){
 
             {/* Right Sidebar - Hashtag Suggestions */}
             {showHashtagSuggestions && (
-              <div className="w-80 bg-gray-50 border-l border-gray-200 p-6">
+              <div className="w-80 bg-gray-50 border-l border-gray-200 p-6 text-gray-900">
                 <div className="space-y-4">
                   <div>
-                    <h4 className="text-sm font-medium text-foreground mb-3">Hashtag Suggestions</h4>
+                    <h4 className="text-sm font-medium text-gray-900 mb-3">Hashtag Suggestions</h4>
                     <div className="space-y-2">
                       <Input
                         placeholder="Search hashtags..."
@@ -2252,7 +2292,7 @@ export default function SchedulePage(){
                         className="flex items-center justify-between p-2 bg-white rounded border cursor-pointer hover:bg-gray-50"
                         onClick={() => handleHashtagSelect(hashtag.hashtag)}
                       >
-                        <span className="text-sm text-foreground">#{hashtag.hashtag}</span>
+                        <span className="text-sm text-gray-900">#{hashtag.hashtag}</span>
                         <div className="w-4 h-4 rounded border border-gray-300 flex items-center justify-center">
                           {selectedHashtags.includes(hashtag.hashtag) && (
                             <Check className="w-3 h-3 text-blue-500" />
@@ -2264,7 +2304,7 @@ export default function SchedulePage(){
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-foreground">Selected Hashtags</span>
+                      <span className="text-sm text-gray-900">Selected Hashtags</span>
                       <span className="text-xs text-muted-foreground">{selectedHashtags.length}/30</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -2296,10 +2336,10 @@ export default function SchedulePage(){
 
             {/* Right Sidebar - Saved Captions */}
             {showSavedCaptions && (
-              <div className="w-80 bg-gray-50 border-l border-gray-200 p-6">
+              <div className="w-80 bg-gray-50 border-l border-gray-200 p-6 text-gray-900">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-medium text-foreground">Saved Captions</h4>
+                    <h4 className="text-sm font-medium text-gray-900">Saved Captions</h4>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -2337,7 +2377,7 @@ export default function SchedulePage(){
                               {caption.platform}
                             </Badge>
                           </div>
-                          <p className="text-sm text-foreground line-clamp-3">
+                          <p className="text-sm text-gray-900 line-clamp-3">
                             {caption.content}
                           </p>
                           {caption.hashtags && caption.hashtags.length > 0 && (
