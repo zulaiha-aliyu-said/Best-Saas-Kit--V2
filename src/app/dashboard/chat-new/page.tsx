@@ -202,9 +202,9 @@ export default function ChatPageNew() {
 
   return (
     <>
-      <div className="h-[calc(100vh-80px)] md:h-[calc(100vh-120px)] flex gap-0 md:gap-6">
+      <div className="flex h-[calc(100vh-9.5rem)] min-h-[32rem] min-w-0 gap-4 overflow-hidden">
         {/* Chat History Sidebar - Desktop */}
-        <div className="hidden lg:block w-72 shrink-0 overflow-y-auto">
+        <div className="hidden h-full min-h-0 w-72 min-w-0 max-w-72 shrink-0 flex-col overflow-hidden lg:flex">
           <ChatHistory
             currentConversationId={currentConversationId}
             onSelectConversation={handleSelectConversation}
@@ -241,12 +241,12 @@ export default function ChatPageNew() {
         )}
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col min-w-0 w-full">
-          <Card className="flex-1 flex flex-col shadow-lg border-2">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <Card className="flex h-full min-h-0 flex-1 flex-col overflow-hidden shadow-lg border-2">
             {/* Header */}
             <div className="p-3 md:p-5 border-b bg-gradient-to-r from-background via-muted/20 to-background">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 md:gap-3">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2 md:gap-3">
                   {/* Mobile Menu Button */}
                   <Button
                     variant="ghost"
@@ -263,21 +263,22 @@ export default function ChatPageNew() {
                     </div>
                     <div className="absolute -bottom-1 -right-1 w-3 h-3 md:w-4 md:h-4 bg-green-500 rounded-full border-2 border-background" />
                   </div>
-                  <div>
-                    <h2 className="font-semibold text-base md:text-lg truncate max-w-[150px] md:max-w-none">{conversationTitle}</h2>
-                    <p className="text-xs text-muted-foreground hidden sm:flex items-center gap-1">
+                  <div className="min-w-0">
+                    <h2 className="truncate font-semibold text-base md:text-lg">{conversationTitle}</h2>
+                    <p className="text-xs text-muted-foreground hidden 2xl:flex items-center gap-1">
                       <span className="inline-block w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
                       AI Assistant • Context-aware
                     </p>
                   </div>
                 </div>
-                <div className="flex gap-1 md:gap-2">
+                <div className="flex shrink-0 gap-1 md:gap-2">
                   {/* Mobile Action Buttons */}
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowPromptLibrary(true)}
-                    className="lg:hidden"
+                    className="min-[1440px]:hidden"
+                    aria-label="Open prompt library"
                   >
                     <Library className="h-5 w-5" />
                   </Button>
@@ -285,7 +286,7 @@ export default function ChatPageNew() {
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowContext(true)}
-                    className="lg:hidden"
+                    aria-label="Open quick actions"
                   >
                     <Lightbulb className="h-5 w-5" />
                   </Button>
@@ -428,18 +429,19 @@ export default function ChatPageNew() {
         </Card>
       </div>
 
-      {/* Prompt Library Panel - Desktop */}
-      <div className="hidden lg:block w-96 shrink-0 overflow-y-auto max-h-[calc(100vh-120px)] space-y-4">
-        <PromptLibraryPanel
-          key={promptRefreshKey}
-          onSelectPrompt={handleSelectPrompt}
-          onSavePrompt={handleSaveCurrentPrompt}
-        />
+        {/* Prompt library stays in its own column once the dashboard has room */}
+        <div className="hidden h-full min-h-0 w-80 min-w-0 max-w-80 shrink-0 flex-col overflow-hidden min-[1440px]:flex">
+          <PromptLibraryPanel
+            key={promptRefreshKey}
+            onSelectPrompt={handleSelectPrompt}
+            onSavePrompt={handleSaveCurrentPrompt}
+          />
+        </div>
       </div>
 
-      {/* Prompt Library Panel - Mobile Overlay */}
+      {/* Prompt Library drawer */}
       {showPromptLibrary && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowPromptLibrary(false)} />
           <div className="absolute right-0 top-0 bottom-0 w-96 max-w-[90vw] bg-background shadow-xl overflow-y-auto">
             <div className="p-4 border-b flex items-center justify-between sticky top-0 bg-background z-10">
@@ -462,14 +464,9 @@ export default function ChatPageNew() {
         </div>
       )}
 
-      {/* Context Panel - Desktop */}
-      <div className="hidden lg:block w-72 shrink-0 overflow-y-auto max-h-[calc(100vh-120px)]">
-        <ChatContextPanel onInsertContext={handleInsertContext} />
-      </div>
-
-      {/* Context Panel - Mobile Overlay */}
+      {/* Quick actions drawer */}
       {showContext && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowContext(false)} />
           <div className="absolute right-0 top-0 bottom-0 w-80 max-w-[85vw] bg-background shadow-xl overflow-y-auto">
             <div className="p-4 border-b flex items-center justify-between sticky top-0 bg-background z-10">
@@ -485,7 +482,6 @@ export default function ChatPageNew() {
           </div>
         </div>
       )}
-    </div>
 
     {/* Save Prompt Modal */}
     <SavePromptModal

@@ -133,7 +133,7 @@ export function DashboardClient({ children, session, isAdmin }: DashboardClientP
       </div>
 
       {/* Main content */}
-      <div className="lg:pl-64">
+      <div className="min-w-0 overflow-x-hidden lg:pl-64">
         {/* Top navigation */}
         <header className="bg-background border-b border-border">
           <div className="flex items-center justify-between h-16 px-6">

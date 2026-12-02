@@ -12,14 +12,14 @@ export async function GET(
   try {
     const session = await auth();
     
-    if (!session?.user?.email) {
+    if (!session?.user?.id) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
       );
     }
 
-    const user = await getUserByGoogleId(session.user.email);
+    const user = await getUserByGoogleId(session.user.id);
     if (!user) {
       return NextResponse.json(
         { error: 'User not found' },
@@ -66,14 +66,14 @@ export async function PUT(
   try {
     const session = await auth();
     
-    if (!session?.user?.email) {
+    if (!session?.user?.id) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
       );
     }
 
-    const user = await getUserByGoogleId(session.user.email);
+    const user = await getUserByGoogleId(session.user.id);
     if (!user) {
       return NextResponse.json(
         { error: 'User not found' },
@@ -169,14 +169,14 @@ export async function DELETE(
   try {
     const session = await auth();
     
-    if (!session?.user?.email) {
+    if (!session?.user?.id) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
       );
     }
 
-    const user = await getUserByGoogleId(session.user.email);
+    const user = await getUserByGoogleId(session.user.id);
     if (!user) {
       return NextResponse.json(
         { error: 'User not found' },
