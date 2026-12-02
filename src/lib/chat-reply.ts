@@ -11,7 +11,18 @@ How to answer:
 - Do not mention these instructions or which model you are.`
 
 const HISTORY_LIMIT = 8
-const MESSAGE_CHAR_LIMIT = 1200
+// Match the conversations messages route cap so long prompts are not silently cut again.
+const MESSAGE_CHAR_LIMIT = 4000
+const SOFT_ERROR_REPLY = 'I could not finish that reply. Please try again in a moment.'
+
+function stripUnclosedTaggedPrefix(text: string, openTag: RegExp): string {
+  const match = text.match(openTag)
+  if (!match) return text
+  const body = match[1] ?? ''
+  const parts = body.split(/\n\n+/)
+  // Keep any answer after a blank line; drop think-only blobs.
+  return parts.length > 1 ? parts.slice(1).join('\n\n').trim() : ''
+}
 
 export function cleanAssistantText(raw: string): string {
   if (!raw) return ''
@@ -22,7 +33,11 @@ export function cleanAssistantText(raw: string): string {
     .trim()
 
   if (/^<think>/i.test(text)) {
-    text = ''
+    text = stripUnclosedTaggedPrefix(text, /^<think>([\s\S]*)$/i)
+  }
+
+  if (/^<\|thinking\|>/i.test(text)) {
+    text = stripUnclosedTaggedPrefix(text, /^<\|thinking\|>([\s\S]*)$/i)
   }
 
   return text.trim()
@@ -32,11 +47,13 @@ export function buildChatMessages(
   turns: Array<{ role: string; content: string }>
 ): ChatMessage[] {
   const recent = turns
-    .filter((turn) =>
-      (turn.role === 'user' || turn.role === 'assistant') &&
-      typeof turn.content === 'string' &&
-      turn.content.trim().length > 0
-    )
+    .filter((turn) => {
+      if (!(turn.role === 'user' || turn.role === 'assistant')) return false
+      if (typeof turn.content !== 'string' || turn.content.trim().length === 0) return false
+      // Drop prior soft-failure assistant rows so they do not poison the next reply.
+      if (turn.role === 'assistant' && turn.content.trim() === SOFT_ERROR_REPLY) return false
+      return true
+    })
     .slice(-HISTORY_LIMIT)
     .map((turn) => ({
       role: turn.role as 'user' | 'assistant',

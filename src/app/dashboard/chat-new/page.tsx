@@ -160,6 +160,11 @@ export default function ChatPageNew() {
         data.assistantMessage
       ]);
       setHistoryRevision((value) => value + 1);
+
+      // Soft AI failures still return 200 with saved turns — surface them to the user.
+      if (data.success === false || data.error) {
+        toast.error(data.error || 'Failed to generate AI response');
+      }
     } catch (error) {
       console.error('Error sending message:', error);
       setInputMessage(userMessageContent);
