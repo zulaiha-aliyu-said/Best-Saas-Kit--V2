@@ -47,20 +47,16 @@ export function CreditOptimizationWidget() {
 
   const fetchData = async () => {
     try {
-      const [creditsRes, tierRes, suggestionsRes] = await Promise.all([
-        fetch('/api/credits'),
+      // Tier already includes credits — avoid a second Neon-backed credits fetch
+      const [tierRes, suggestionsRes] = await Promise.all([
         fetch('/api/user/tier'),
         fetch('/api/credits/suggestions')
       ]);
 
-      if (creditsRes.ok) {
-        const data = await creditsRes.json();
-        setCredits(data.credits || 0);
-      }
-
       if (tierRes.ok) {
         const data = await tierRes.json();
         setTier(data.tier || 1);
+        setCredits(data.credits || 0);
       }
 
       if (suggestionsRes.ok) {

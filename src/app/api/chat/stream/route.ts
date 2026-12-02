@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { createStreamingChatCompletion, type ChatMessage } from '@/lib/openrouter';
+import { createStreamingChatCompletion } from '@/lib/openrouter';
+import { buildChatMessages } from '@/lib/chat-reply';
 
 export const runtime = 'edge';
 
@@ -41,20 +42,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Add system message if not present
-    const systemMessage: ChatMessage = {
-      role: 'system',
-      content: 'You are a helpful AI assistant integrated into an AI SAAS platform. Be helpful, accurate, and concise in your responses.'
-    };
+    const finalMessages = buildChatMessages(messages);
 
-    const finalMessages: ChatMessage[] = messages[0]?.role === 'system' 
-      ? messages 
-      : [systemMessage, ...messages];
-
-    // Get streaming response from OpenRouter
     const stream = await createStreamingChatCompletion(finalMessages, {
-      temperature: temperature || 0.7,
-      max_tokens: max_tokens || 1000,
+      temperature: temperature || 0.4,
+      max_tokens: max_tokens || 900,
+      model: process.env.OPENROUTER_CHAT_MODEL || 'meta-llama/llama-3.3-70b-instruct',
     });
 
     // Create a transform stream to process the OpenRouter response

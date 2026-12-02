@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth"
 
 export default auth((req) => {
   // Define protected routes
-  const protectedPaths = ['/dashboard', '/api/chat', '/api/usage', '/api/test-ai']
+  const protectedPaths = ['/dashboard', '/admin', '/api/chat', '/api/usage', '/api/test-ai']
   
   // Allow access to settings pages for testing
   const isSettingsPage = req.nextUrl.pathname.startsWith('/dashboard/settings') || 
@@ -21,10 +21,17 @@ export default auth((req) => {
 })
 
 export const config = {
+  // Public pages must not invoke this middleware. Auth runs only where a session is required.
   matcher: [
-    // Skip Next.js internals and all static files, unless found in search params
-    "/((?!_next|[^?]*\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-    // Always run for API routes
-    "/(api|trpc)(.*)",
+    "/dashboard",
+    "/dashboard/:path*",
+    "/admin",
+    "/admin/:path*",
+    "/api/chat",
+    "/api/chat/:path*",
+    "/api/usage",
+    "/api/usage/:path*",
+    "/api/test-ai",
+    "/api/test-ai/:path*",
   ],
 };

@@ -6,15 +6,13 @@ import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
 import { cn } from "@/lib/utils"
 import { Menu, X, Zap } from "lucide-react"
+import { useSession } from "next-auth/react"
 import { SignInButton } from "@/components/auth/signin-button"
 import { UserButtonClient } from "@/components/auth/user-button-client"
 import { CreditsDisplay } from "@/components/credits/credits-display"
 
-interface NavigationClientProps {
-  session: any
-}
-
-export function NavigationClient({ session }: NavigationClientProps) {
+export function NavigationClient() {
+  const { data: session } = useSession()
   const [isOpen, setIsOpen] = React.useState(false)
 
   const navItems = [

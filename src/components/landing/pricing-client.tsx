@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react";
+import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Zap, Loader2 } from "lucide-react";
 
@@ -28,14 +29,14 @@ interface Plan {
 
 interface PricingClientProps {
   plan: Plan;
-  isAuthenticated: boolean;
 }
 
-export function PricingClient({ plan, isAuthenticated }: PricingClientProps) {
+export function PricingClient({ plan }: PricingClientProps) {
+  const { data: session, status } = useSession();
   const [isLoading, setIsLoading] = useState(false);
 
   const handlePurchase = async () => {
-    if (!isAuthenticated) {
+    if (status !== "authenticated" || !session) {
       window.location.href = '/auth/signin?callbackUrl=/dashboard/billing';
       return;
     }

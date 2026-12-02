@@ -91,7 +91,8 @@ export default function PromptLibraryPanel({ onSelectPrompt, onSavePrompt }: Pro
       });
       
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${response.status}`);
       }
       
       const data = await response.json();
@@ -105,7 +106,7 @@ export default function PromptLibraryPanel({ onSelectPrompt, onSavePrompt }: Pro
       }
     } catch (err: any) {
       console.error('Error fetching prompts:', err);
-      setError(err.name === 'TimeoutError' ? 'Request timed out' : 'Failed to load prompts');
+      setError(err.name === 'TimeoutError' ? 'Request timed out' : (err.message || 'Failed to load prompts'));
       setMyPrompts([]); // Set empty array on error
     } finally {
       setIsLoading(false);
@@ -222,7 +223,7 @@ export default function PromptLibraryPanel({ onSelectPrompt, onSavePrompt }: Pro
   };
 
   return (
-    <div className="h-full flex flex-col bg-gradient-to-b from-background to-muted/20">
+    <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden bg-gradient-to-b from-background to-muted/20">
       {/* Header */}
       <div className="p-4 space-y-4 border-b bg-background/80 backdrop-blur-sm">
         <div className="flex items-center justify-between">
@@ -303,16 +304,15 @@ export default function PromptLibraryPanel({ onSelectPrompt, onSavePrompt }: Pro
         </TabsList>
 
         {/* Category Filter */}
-        <div className="px-3 py-2 border-b bg-background/50">
-          <ScrollArea className="w-full" type="scroll">
-            <div className="flex gap-1.5 pb-1">
+        <div className="min-w-0 overflow-hidden border-b bg-background/50 px-3 py-2">
+          <div className="flex w-full min-w-0 gap-1.5 overflow-x-auto pb-1">
               {categories.map((cat) => (
                 <Button
                   key={cat.value}
                   size="sm"
                   variant={selectedCategory === cat.value ? 'default' : 'ghost'}
                   onClick={() => setSelectedCategory(cat.value)}
-                  className={`whitespace-nowrap h-8 px-3 text-xs font-medium transition-all ${
+                  className={`h-8 shrink-0 whitespace-nowrap px-3 text-xs font-medium transition-all ${
                     selectedCategory === cat.value 
                       ? 'shadow-sm' 
                       : 'hover:bg-muted'
@@ -323,7 +323,6 @@ export default function PromptLibraryPanel({ onSelectPrompt, onSavePrompt }: Pro
                 </Button>
               ))}
             </div>
-          </ScrollArea>
         </div>
 
         {/* My Prompts Tab */}

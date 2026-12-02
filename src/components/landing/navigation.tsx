@@ -1,10 +1,7 @@
-import { auth } from "@/lib/auth"
+"use client"
+
 import { NavigationClient } from "./navigation-client"
 
-const Navigation = async () => {
-  const session = await auth()
-
-  return <NavigationClient session={session} />
+export default function Navigation() {
+  return <NavigationClient />
 }
-
-export default Navigation

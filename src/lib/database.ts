@@ -1,8 +1,11 @@
 import { Pool } from '@neondatabase/serverless'
 
-// Create a connection pool (Edge-compatible, uses fetch/WebSockets)
+// Keep pool connections short so Neon can scale to zero between requests.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  max: 1,
+  idleTimeoutMillis: 5_000,
+  connectionTimeoutMillis: 10_000,
 })
 
 // Export pool for use in other modules
@@ -87,41 +90,81 @@ export interface DiscountValidationResult {
   error_message?: string
 }
 
+const LOGIN_TOUCH_MS = 12 * 60 * 60 * 1000
+
 // Create or update user on login
 export async function upsertUser(userData: CreateUserData): Promise<User> {
+  const ensured = await ensureUserExists(userData)
+  return ensured.user
+}
+
+// Prefer this on dashboard loads: insert once, then skip writes unless the
+// profile changed or last_login is older than 12 hours.
+export async function ensureUserExists(
+  userData: CreateUserData
+): Promise<{ user: User; created: boolean; touched: boolean }> {
   const client = await pool.connect()
 
   try {
-    const query = `
-      INSERT INTO users (
-        id, google_id, email, name, image_url, last_login,
-        credits, plan_type, subscription_status, 
-        monthly_credit_limit, rollover_credits, stacked_codes,
-        credit_reset_date
+    const existing = await client.query(
+      'SELECT * FROM users WHERE google_id = $1 LIMIT 1',
+      [userData.google_id]
+    )
+
+    if (existing.rows.length === 0) {
+      const inserted = await client.query(
+        `INSERT INTO users (
+          id, google_id, email, name, image_url, last_login,
+          credits, plan_type, subscription_status,
+          monthly_credit_limit, rollover_credits, stacked_codes,
+          credit_reset_date
+        )
+        VALUES ($1, $1, $2, $3, $4, CURRENT_TIMESTAMP,
+                10, 'subscription', 'free',
+                10, 0, 0,
+                NULL)
+        RETURNING *`,
+        [
+          userData.google_id,
+          userData.email,
+          userData.name || null,
+          userData.image_url || null,
+        ]
       )
-      VALUES ($1, $1, $2, $3, $4, CURRENT_TIMESTAMP, 
-              10, 'subscription', 'free', 
-              10, 0, 0,
-              NULL)
-      ON CONFLICT (google_id)
-      DO UPDATE SET
-        email = EXCLUDED.email,
-        name = EXCLUDED.name,
-        image_url = EXCLUDED.image_url,
-        last_login = CURRENT_TIMESTAMP,
-        updated_at = CURRENT_TIMESTAMP
-      RETURNING *
-    `
+      return { user: inserted.rows[0] as User, created: true, touched: true }
+    }
 
-    const values = [
-      userData.google_id,  // Used for both id and google_id
-      userData.email,
-      userData.name || null,
-      userData.image_url || null
-    ]
+    const user = existing.rows[0] as User
+    const lastLoginMs = user.last_login ? new Date(user.last_login).getTime() : 0
+    const staleLogin = !lastLoginMs || Date.now() - lastLoginMs > LOGIN_TOUCH_MS
+    const profileChanged =
+      (userData.email && userData.email !== user.email) ||
+      (userData.name && userData.name !== user.name) ||
+      (userData.image_url && userData.image_url !== user.image_url)
 
-    const result = await client.query(query, values)
-    return result.rows[0] as User
+    if (!staleLogin && !profileChanged) {
+      return { user, created: false, touched: false }
+    }
+
+    const updated = await client.query(
+      `UPDATE users
+       SET email = COALESCE($2, email),
+           name = COALESCE($3, name),
+           image_url = COALESCE($4, image_url),
+           last_login = CASE WHEN $5 THEN CURRENT_TIMESTAMP ELSE last_login END,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE google_id = $1
+       RETURNING *`,
+      [
+        userData.google_id,
+        userData.email || null,
+        userData.name || null,
+        userData.image_url || null,
+        staleLogin,
+      ]
+    )
+
+    return { user: updated.rows[0] as User, created: false, touched: true }
   } finally {
     client.release()
   }
@@ -205,18 +248,93 @@ export async function getUserStats() {
   const client = await pool.connect()
 
   try {
-    const queries = await Promise.all([
-      client.query('SELECT COUNT(*) as total_users FROM users'),
-      client.query('SELECT COUNT(*) as active_today FROM users WHERE last_login >= CURRENT_DATE'),
-      client.query('SELECT COUNT(*) as new_this_week FROM users WHERE created_at >= CURRENT_DATE - INTERVAL \'7 days\''),
-      client.query('SELECT COUNT(*) as new_this_month FROM users WHERE created_at >= CURRENT_DATE - INTERVAL \'30 days\'')
-    ])
+    const result = await client.query(`
+      SELECT
+        COUNT(*)::int AS total_users,
+        COUNT(*) FILTER (WHERE last_login >= CURRENT_DATE)::int AS active_today,
+        COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '7 days')::int AS new_this_week,
+        COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '30 days')::int AS new_this_month
+      FROM users
+    `)
+
+    const row = result.rows[0]
+    return {
+      totalUsers: row.total_users || 0,
+      activeToday: row.active_today || 0,
+      newThisWeek: row.new_this_week || 0,
+      newThisMonth: row.new_this_month || 0,
+    }
+  } finally {
+    client.release()
+  }
+}
+
+// One connection for the signed-in dashboard homepage.
+export async function getDashboardBootstrap(googleId: string, includeAdminStats: boolean = false) {
+  const client = await pool.connect()
+
+  try {
+    const userResult = await client.query(
+      `SELECT
+         id,
+         credits,
+         plan_type,
+         ltd_tier,
+         monthly_credit_limit,
+         onboarding_completed,
+         onboarding_step,
+         onboarding_skipped,
+         onboarding_completed_at
+       FROM users
+       WHERE google_id = $1
+       LIMIT 1`,
+      [googleId]
+    )
+
+    if (userResult.rows.length === 0) {
+      return null
+    }
+
+    const user = userResult.rows[0]
+    const postsResult = await client.query(
+      `SELECT *
+       FROM posts
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 20`,
+      [user.id]
+    )
+
+    let adminStats = null
+    if (includeAdminStats) {
+      const statsResult = await client.query(`
+        SELECT
+          COUNT(*)::int AS total_users,
+          COUNT(*) FILTER (WHERE last_login >= CURRENT_DATE)::int AS active_today,
+          COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '7 days')::int AS new_this_week,
+          COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '30 days')::int AS new_this_month
+        FROM users
+      `)
+      const row = statsResult.rows[0]
+      adminStats = {
+        totalUsers: row.total_users || 0,
+        activeToday: row.active_today || 0,
+        newThisWeek: row.new_this_week || 0,
+        newThisMonth: row.new_this_month || 0,
+      }
+    }
 
     return {
-      totalUsers: parseInt(queries[0].rows[0].total_users),
-      activeToday: parseInt(queries[1].rows[0].active_today),
-      newThisWeek: parseInt(queries[2].rows[0].new_this_week),
-      newThisMonth: parseInt(queries[3].rows[0].new_this_month)
+      credits: user.credits || 0,
+      tier: user.ltd_tier || 1,
+      planType: user.plan_type || 'free',
+      monthlyLimit: user.monthly_credit_limit || 0,
+      onboardingCompleted: Boolean(user.onboarding_completed),
+      onboardingStep: user.onboarding_step || 0,
+      onboardingSkipped: Boolean(user.onboarding_skipped),
+      onboardingCompletedAt: user.onboarding_completed_at,
+      posts: postsResult.rows,
+      adminStats,
     }
   } finally {
     client.release()
@@ -356,6 +474,122 @@ export async function getUserCredits(googleId: string): Promise<number> {
   } finally {
     client.release()
   }
+}
+
+export type ChatCreditResult =
+  | {
+      ok: true
+      userId: string
+      planType: string | null
+      tier: number
+      credits: number
+    }
+  | {
+      ok: false
+      code: 'NOT_FOUND' | 'TIER_RESTRICTED' | 'LIMIT_EXCEEDED' | 'INSUFFICIENT_CREDITS'
+      credits?: number
+      currentTier?: number
+      requiredTier?: number
+      current?: number
+      limit?: number
+      reason?: string
+    }
+
+// Check plan, monthly chat limit, and deduct 1 credit in one transaction.
+// The connection is released before any model call.
+export async function reserveChatCredit(googleId: string): Promise<ChatCreditResult> {
+  const client = await pool.connect()
+  const monthYear = new Date().toISOString().slice(0, 7)
+
+  try {
+    await client.query('BEGIN')
+
+    const userResult = await client.query(
+      `SELECT id, plan_type, ltd_tier, credits
+       FROM users
+       WHERE google_id = $1
+       FOR UPDATE`,
+      [googleId]
+    )
+
+    if (userResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return { ok: false, code: 'NOT_FOUND' }
+    }
+
+    const user = userResult.rows[0]
+    const tier = Number(user.ltd_tier || 1)
+    const isLtd = user.plan_type === 'ltd'
+
+    if (isLtd && tier < 3) {
+      await client.query('ROLLBACK')
+      return {
+        ok: false,
+        code: 'TIER_RESTRICTED',
+        currentTier: tier,
+        requiredTier: 3,
+        credits: user.credits,
+        reason: 'AI Chat Assistant is a Tier 3+ feature. Upgrade to unlock 200 messages/month.',
+      }
+    }
+
+    if (isLtd && tier < 4) {
+      const usageResult = await client.query(
+        `SELECT message_count
+         FROM user_monthly_chat_usage
+         WHERE user_id = $1 AND month_year = $2`,
+        [user.id, monthYear]
+      )
+      const current = usageResult.rows[0]?.message_count || 0
+      if (current >= 200) {
+        await client.query('ROLLBACK')
+        return {
+          ok: false,
+          code: 'LIMIT_EXCEEDED',
+          current,
+          limit: 200,
+          currentTier: tier,
+          reason: `Monthly chat limit reached (200 messages/month for Tier ${tier})`,
+        }
+      }
+    }
+
+    if ((user.credits || 0) < 1) {
+      await client.query('ROLLBACK')
+      return { ok: false, code: 'INSUFFICIENT_CREDITS', credits: user.credits || 0 }
+    }
+
+    const update = await client.query(
+      `UPDATE users
+       SET credits = credits - 1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING credits`,
+      [user.id]
+    )
+
+    await client.query('COMMIT')
+    return {
+      ok: true,
+      userId: String(user.id),
+      planType: user.plan_type ?? null,
+      tier,
+      credits: update.rows[0].credits,
+    }
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+export async function refundChatCredit(googleId: string, amount: number = 1): Promise<void> {
+  await pool.query(
+    `UPDATE users
+     SET credits = credits + $1, updated_at = CURRENT_TIMESTAMP
+     WHERE google_id = $2`,
+    [amount, googleId]
+  )
 }
 
 // Deduct credits from user (for AI chat usage)
@@ -3119,6 +3353,71 @@ export async function addMessage(data: CreateMessageData): Promise<ChatMessage> 
     return result.rows[0];
   } finally {
     client.release();
+  }
+}
+
+// Save the user turn and return a short recent history on one connection.
+export async function saveUserMessageAndHistory(
+  googleId: string,
+  conversationId: number,
+  content: string,
+  historyLimit: number = 8
+): Promise<{ userMessage: ChatMessage; history: Array<{ role: 'user' | 'assistant'; content: string }> } | null> {
+  const client = await pool.connect()
+
+  try {
+    await client.query('BEGIN')
+
+    const userResult = await client.query(
+      'SELECT id FROM users WHERE google_id = $1',
+      [googleId]
+    )
+    if (userResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return null
+    }
+
+    const userId = userResult.rows[0].id
+    const conversation = await client.query(
+      'SELECT id FROM chat_conversations WHERE id = $1 AND user_id = $2',
+      [conversationId, userId]
+    )
+    if (conversation.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return null
+    }
+
+    const inserted = await client.query(
+      `INSERT INTO chat_messages (conversation_id, role, content, tokens_used)
+       VALUES ($1, 'user', $2, $3)
+       RETURNING *`,
+      [conversationId, content, Math.ceil(content.length / 4)]
+    )
+
+    const historyResult = await client.query(
+      `SELECT role, content
+       FROM chat_messages
+       WHERE conversation_id = $1 AND role IN ('user', 'assistant')
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      [conversationId, historyLimit]
+    )
+
+    await client.query('COMMIT')
+
+    const history = historyResult.rows
+      .reverse()
+      .map((row) => ({
+        role: row.role as 'user' | 'assistant',
+        content: row.content as string,
+      }))
+
+    return { userMessage: inserted.rows[0], history }
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
   }
 }
 

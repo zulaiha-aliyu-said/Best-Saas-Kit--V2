@@ -6,10 +6,6 @@ import { Check, X, Star, Zap } from "lucide-react"
 import { motion } from "framer-motion"
 import { PricingClient } from "./pricing-client"
 
-interface PricingProps {
-  isAuthenticated?: boolean;
-}
-
 interface PlanFeature {
   text: string;
   included: boolean;
@@ -32,7 +28,7 @@ interface Plan {
   tier: string;
 }
 
-const Pricing = ({ isAuthenticated = false }: PricingProps) => {
+const Pricing = () => {
   const plans: Plan[] = [
     {
       name: "License Tier 1",
@@ -230,10 +226,7 @@ const Pricing = ({ isAuthenticated = false }: PricingProps) => {
                     ))}
                   </ul>
                   
-                  <PricingClient
-                    plan={plan}
-                    isAuthenticated={isAuthenticated}
-                  />
+                  <PricingClient plan={plan} />
 
                   <div className="pt-3 text-center">
                     <a href="/refund-policy" className="inline-flex items-center gap-2 text-xs px-2 py-1 rounded-full border bg-background hover:bg-muted transition-colors">

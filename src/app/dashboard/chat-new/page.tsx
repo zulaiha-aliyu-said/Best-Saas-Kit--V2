@@ -49,29 +49,35 @@ export default function ChatPageNew() {
   const [showHistory, setShowHistory] = useState(false);
   const [showPromptLibrary, setShowPromptLibrary] = useState(false);
   const [showContext, setShowContext] = useState(false);
+  const [historyRevision, setHistoryRevision] = useState(0);
 
   // Scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Create new conversation
+  const createConversation = async () => {
+    const response = await fetch('/api/chat/conversations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'New Conversation' }),
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to create conversation');
+    }
+
+    const data = await response.json();
+    setCurrentConversationId(data.conversation.id);
+    setConversationTitle(data.conversation.title);
+    setMessages([]);
+    return data.conversation.id as number;
+  };
+
   const handleNewConversation = async () => {
     try {
-      const response = await fetch('/api/chat/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'New Conversation' }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to create conversation');
-      }
-
-      const data = await response.json();
-      setCurrentConversationId(data.conversation.id);
-      setConversationTitle(data.conversation.title);
-      setMessages([]);
+      await createConversation();
+      setHistoryRevision((value) => value + 1);
       toast.success('New conversation started');
     } catch (error) {
       console.error('Error creating conversation:', error);
@@ -103,34 +109,20 @@ export default function ChatPageNew() {
 
   // Send message
   const handleSendMessage = async () => {
-    if (!inputMessage.trim()) return;
-
-    // If no conversation exists, create one first
-    if (!currentConversationId) {
-      await handleNewConversation();
-      // Wait a bit for conversation to be created
-      await new Promise(resolve => setTimeout(resolve, 500));
-    }
-
-    if (!currentConversationId) {
-      toast.error('Please create a conversation first');
-      return;
-    }
+    if (!inputMessage.trim() || loading) return;
 
     const userMessageContent = inputMessage.trim();
     setInputMessage('');
     setLoading(true);
 
     try {
+      const conversationId = currentConversationId ?? await createConversation();
       const response = await fetch(
-        `/api/chat/conversations/${currentConversationId}/messages`,
+        `/api/chat/conversations/${conversationId}/messages`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            message: userMessageContent,
-            includeContext: true 
-          }),
+          body: JSON.stringify({ message: userMessageContent }),
         }
       );
 
@@ -167,8 +159,15 @@ export default function ChatPageNew() {
         data.userMessage,
         data.assistantMessage
       ]);
+      setHistoryRevision((value) => value + 1);
+
+      // Soft AI failures still return 200 with saved turns — surface them to the user.
+      if (data.success === false || data.error) {
+        toast.error(data.error || 'Failed to generate AI response');
+      }
     } catch (error) {
       console.error('Error sending message:', error);
+      setInputMessage(userMessageContent);
       toast.error(error instanceof Error ? error.message : 'Failed to send message');
     } finally {
       setLoading(false);
@@ -201,22 +200,16 @@ export default function ChatPageNew() {
     toast.success('Prompt saved to library!');
   };
 
-  // Auto-create conversation on mount if none exists
-  useEffect(() => {
-    if (!currentConversationId) {
-      handleNewConversation();
-    }
-  }, []);
-
   return (
     <>
-      <div className="h-[calc(100vh-80px)] md:h-[calc(100vh-120px)] flex gap-0 md:gap-6">
+      <div className="grid h-[calc(100dvh-10rem)] min-h-0 grid-cols-1 gap-4 overflow-hidden lg:grid-cols-[18rem_minmax(0,1fr)]">
         {/* Chat History Sidebar - Desktop */}
-        <div className="hidden lg:block w-72 shrink-0 overflow-y-auto">
+        <div className="hidden h-full min-h-0 min-w-0 flex-col overflow-hidden lg:flex">
           <ChatHistory
             currentConversationId={currentConversationId}
             onSelectConversation={handleSelectConversation}
             onNewConversation={handleNewConversation}
+            revision={historyRevision}
           />
         </div>
 
@@ -241,18 +234,19 @@ export default function ChatPageNew() {
                   handleNewConversation();
                   setShowHistory(false);
                 }}
+                revision={historyRevision}
               />
             </div>
           </div>
         )}
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col min-w-0 w-full">
-          <Card className="flex-1 flex flex-col shadow-lg border-2">
+        <div className="flex h-full min-h-0 min-w-0 flex-col">
+          <Card className="flex h-full min-h-0 flex-1 flex-col overflow-hidden shadow-lg border-2">
             {/* Header */}
-            <div className="p-3 md:p-5 border-b bg-gradient-to-r from-background via-muted/20 to-background">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 md:gap-3">
+            <div className="shrink-0 border-b bg-gradient-to-r from-background via-muted/20 to-background p-3 md:p-5">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2 md:gap-3">
                   {/* Mobile Menu Button */}
                   <Button
                     variant="ghost"
@@ -269,21 +263,21 @@ export default function ChatPageNew() {
                     </div>
                     <div className="absolute -bottom-1 -right-1 w-3 h-3 md:w-4 md:h-4 bg-green-500 rounded-full border-2 border-background" />
                   </div>
-                  <div>
-                    <h2 className="font-semibold text-base md:text-lg truncate max-w-[150px] md:max-w-none">{conversationTitle}</h2>
-                    <p className="text-xs text-muted-foreground hidden sm:flex items-center gap-1">
+                  <div className="min-w-0">
+                    <h2 className="truncate font-semibold text-base md:text-lg">{conversationTitle}</h2>
+                    <p className="text-xs text-muted-foreground hidden 2xl:flex items-center gap-1">
                       <span className="inline-block w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
                       AI Assistant • Context-aware
                     </p>
                   </div>
                 </div>
-                <div className="flex gap-1 md:gap-2">
+                <div className="flex shrink-0 gap-1 md:gap-2">
                   {/* Mobile Action Buttons */}
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowPromptLibrary(true)}
-                    className="lg:hidden"
+                    aria-label="Open prompt library"
                   >
                     <Library className="h-5 w-5" />
                   </Button>
@@ -291,7 +285,7 @@ export default function ChatPageNew() {
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowContext(true)}
-                    className="lg:hidden"
+                    aria-label="Open quick actions"
                   >
                     <Lightbulb className="h-5 w-5" />
                   </Button>
@@ -321,10 +315,10 @@ export default function ChatPageNew() {
             </div>
 
           {/* Messages */}
-          <ScrollArea className="flex-1 p-3 md:p-6">
+          <ScrollArea className="min-h-0 flex-1 p-3 md:p-6">
             <div className="space-y-4 md:space-y-6 max-w-4xl mx-auto">
               {messages.length === 0 ? (
-                <div className="text-center py-8 md:py-16 px-4">
+                <div className="text-center px-4 py-6">
                   <div className="relative inline-block mb-4 md:mb-6">
                     <div className="w-16 h-16 md:w-20 md:h-20 rounded-3xl bg-gradient-to-br from-purple-100 via-purple-50 to-pink-100 dark:from-purple-900/30 dark:via-purple-800/20 dark:to-pink-900/30 flex items-center justify-center mx-auto shadow-lg">
                       <Bot className="h-8 w-8 md:h-10 md:w-10 text-purple-600 dark:text-purple-400" />
@@ -391,7 +385,7 @@ export default function ChatPageNew() {
           </ScrollArea>
 
           {/* Input Area */}
-          <div className="p-3 md:p-5 border-t bg-gradient-to-r from-background via-muted/10 to-background">
+          <div className="shrink-0 border-t bg-gradient-to-r from-background via-muted/10 to-background p-3 md:p-5">
             <div className="flex gap-2 md:gap-3 max-w-4xl mx-auto">
               <div className="flex-1 relative">
                 <Input
@@ -433,19 +427,11 @@ export default function ChatPageNew() {
           </div>
         </Card>
       </div>
-
-      {/* Prompt Library Panel - Desktop */}
-      <div className="hidden lg:block w-96 shrink-0 overflow-y-auto max-h-[calc(100vh-120px)] space-y-4">
-        <PromptLibraryPanel
-          key={promptRefreshKey}
-          onSelectPrompt={handleSelectPrompt}
-          onSavePrompt={handleSaveCurrentPrompt}
-        />
       </div>
 
-      {/* Prompt Library Panel - Mobile Overlay */}
+      {/* Prompt Library drawer */}
       {showPromptLibrary && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowPromptLibrary(false)} />
           <div className="absolute right-0 top-0 bottom-0 w-96 max-w-[90vw] bg-background shadow-xl overflow-y-auto">
             <div className="p-4 border-b flex items-center justify-between sticky top-0 bg-background z-10">
@@ -468,14 +454,9 @@ export default function ChatPageNew() {
         </div>
       )}
 
-      {/* Context Panel - Desktop */}
-      <div className="hidden lg:block w-72 shrink-0 overflow-y-auto max-h-[calc(100vh-120px)]">
-        <ChatContextPanel onInsertContext={handleInsertContext} />
-      </div>
-
-      {/* Context Panel - Mobile Overlay */}
+      {/* Quick actions drawer */}
       {showContext && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowContext(false)} />
           <div className="absolute right-0 top-0 bottom-0 w-80 max-w-[85vw] bg-background shadow-xl overflow-y-auto">
             <div className="p-4 border-b flex items-center justify-between sticky top-0 bg-background z-10">
@@ -491,7 +472,6 @@ export default function ChatPageNew() {
           </div>
         </div>
       )}
-    </div>
 
     {/* Save Prompt Modal */}
     <SavePromptModal

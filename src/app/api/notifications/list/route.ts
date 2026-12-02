@@ -29,27 +29,37 @@ export async function GET(req: NextRequest) {
     }
 
     const userId = userResult.rows[0].id;
+    const summaryOnly = req.nextUrl.searchParams.get('summary') === '1';
 
-    // Get notifications (last 50)
+    // Badge poll: one COUNT query, no full notification list
+    if (summaryOnly) {
+      const unreadResult = await pool.query(
+        `SELECT COUNT(*) as count FROM notifications 
+         WHERE user_id = $1 AND is_read = FALSE`,
+        [userId]
+      );
+
+      return NextResponse.json({
+        success: true,
+        notifications: [],
+        unreadCount: parseInt(unreadResult.rows[0].count) || 0,
+      });
+    }
+
     const notificationsResult = await pool.query(
-      `SELECT * FROM notifications 
+      `SELECT *,
+         (SELECT COUNT(*) FROM notifications n2 WHERE n2.user_id = $1 AND n2.is_read = FALSE) as unread_count
+       FROM notifications 
        WHERE user_id = $1 
        ORDER BY created_at DESC 
        LIMIT 50`,
       [userId]
     );
 
-    // Get unread count
-    const unreadResult = await pool.query(
-      `SELECT COUNT(*) as count FROM notifications 
-       WHERE user_id = $1 AND is_read = FALSE`,
-      [userId]
-    );
-
     return NextResponse.json({
       success: true,
       notifications: notificationsResult.rows,
-      unreadCount: parseInt(unreadResult.rows[0].count) || 0,
+      unreadCount: parseInt(notificationsResult.rows[0]?.unread_count) || 0,
     });
   } catch (error: any) {
     console.error('Error fetching notifications:', error);
