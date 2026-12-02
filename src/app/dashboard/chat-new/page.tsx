@@ -202,9 +202,9 @@ export default function ChatPageNew() {
 
   return (
     <>
-      <div className="flex h-[calc(100vh-9.5rem)] min-h-[32rem] min-w-0 gap-4 overflow-hidden">
+      <div className="grid h-[calc(100dvh-10rem)] min-h-0 grid-cols-1 gap-4 overflow-hidden lg:grid-cols-[18rem_minmax(0,1fr)]">
         {/* Chat History Sidebar - Desktop */}
-        <div className="hidden h-full min-h-0 w-72 min-w-0 max-w-72 shrink-0 flex-col overflow-hidden lg:flex">
+        <div className="hidden h-full min-h-0 min-w-0 flex-col overflow-hidden lg:flex">
           <ChatHistory
             currentConversationId={currentConversationId}
             onSelectConversation={handleSelectConversation}
@@ -241,10 +241,10 @@ export default function ChatPageNew() {
         )}
 
         {/* Main Chat Area */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex h-full min-h-0 min-w-0 flex-col">
           <Card className="flex h-full min-h-0 flex-1 flex-col overflow-hidden shadow-lg border-2">
             {/* Header */}
-            <div className="p-3 md:p-5 border-b bg-gradient-to-r from-background via-muted/20 to-background">
+            <div className="shrink-0 border-b bg-gradient-to-r from-background via-muted/20 to-background p-3 md:p-5">
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2 md:gap-3">
                   {/* Mobile Menu Button */}
@@ -277,7 +277,6 @@ export default function ChatPageNew() {
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowPromptLibrary(true)}
-                    className="min-[1440px]:hidden"
                     aria-label="Open prompt library"
                   >
                     <Library className="h-5 w-5" />
@@ -316,10 +315,10 @@ export default function ChatPageNew() {
             </div>
 
           {/* Messages */}
-          <ScrollArea className="flex-1 p-3 md:p-6">
+          <ScrollArea className="min-h-0 flex-1 p-3 md:p-6">
             <div className="space-y-4 md:space-y-6 max-w-4xl mx-auto">
               {messages.length === 0 ? (
-                <div className="text-center py-8 md:py-16 px-4">
+                <div className="text-center px-4 py-6">
                   <div className="relative inline-block mb-4 md:mb-6">
                     <div className="w-16 h-16 md:w-20 md:h-20 rounded-3xl bg-gradient-to-br from-purple-100 via-purple-50 to-pink-100 dark:from-purple-900/30 dark:via-purple-800/20 dark:to-pink-900/30 flex items-center justify-center mx-auto shadow-lg">
                       <Bot className="h-8 w-8 md:h-10 md:w-10 text-purple-600 dark:text-purple-400" />
@@ -386,7 +385,7 @@ export default function ChatPageNew() {
           </ScrollArea>
 
           {/* Input Area */}
-          <div className="p-3 md:p-5 border-t bg-gradient-to-r from-background via-muted/10 to-background">
+          <div className="shrink-0 border-t bg-gradient-to-r from-background via-muted/10 to-background p-3 md:p-5">
             <div className="flex gap-2 md:gap-3 max-w-4xl mx-auto">
               <div className="flex-1 relative">
                 <Input
@@ -428,15 +427,6 @@ export default function ChatPageNew() {
           </div>
         </Card>
       </div>
-
-        {/* Prompt library stays in its own column once the dashboard has room */}
-        <div className="hidden h-full min-h-0 w-80 min-w-0 max-w-80 shrink-0 flex-col overflow-hidden min-[1440px]:flex">
-          <PromptLibraryPanel
-            key={promptRefreshKey}
-            onSelectPrompt={handleSelectPrompt}
-            onSavePrompt={handleSaveCurrentPrompt}
-          />
-        </div>
       </div>
 
       {/* Prompt Library drawer */}
