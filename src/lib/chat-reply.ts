@@ -68,6 +68,12 @@ const CHAT_OPTIONS = {
   max_tokens: 900,
 }
 
+// llama-3.3-70b-versatile was shut down for Groq developer accounts on 16 Aug 2026.
+const GROQ_CHAT_MODELS = [
+  process.env.GROQ_CHAT_MODEL || 'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+].filter((model, index, models) => models.indexOf(model) === index)
+
 function chatModel(): string {
   return process.env.OPENROUTER_CHAT_MODEL || 'meta-llama/llama-3.3-70b-instruct'
 }
@@ -97,19 +103,28 @@ export async function generateChatReply(
     }
   } catch (openRouterError) {
     console.error('Chat OpenRouter failed, trying Groq:', openRouterError instanceof Error ? openRouterError.message : openRouterError)
-    const groqResponse = await createGroqChatCompletion(messages, {
-      ...CHAT_OPTIONS,
-      model: 'llama-3.3-70b-versatile',
-    })
-    const content = cleanAssistantText(groqResponse.choices[0]?.message?.content || '')
-    if (!content) {
-      throw new Error('AI returned empty response')
+    let lastError: unknown = openRouterError
+    for (const model of GROQ_CHAT_MODELS) {
+      try {
+        const groqResponse = await createGroqChatCompletion(messages, {
+          ...CHAT_OPTIONS,
+          model,
+        })
+        const content = cleanAssistantText(groqResponse.choices[0]?.message?.content || '')
+        if (!content) {
+          throw new Error('AI returned empty response')
+        }
+        return {
+          content,
+          tokens: groqResponse.usage?.total_tokens || Math.ceil(content.length / 4),
+          model: `groq-${model}`,
+          fallback: true,
+        }
+      } catch (groqError) {
+        lastError = groqError
+        console.error('Chat Groq model failed:', model, groqError instanceof Error ? groqError.message : groqError)
+      }
     }
-    return {
-      content,
-      tokens: groqResponse.usage?.total_tokens || Math.ceil(content.length / 4),
-      model: 'groq-llama-3.3-70b-versatile',
-      fallback: true,
-    }
+    throw lastError instanceof Error ? lastError : new Error('Chat providers failed')
   }
 }
