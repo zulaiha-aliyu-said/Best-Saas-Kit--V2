@@ -136,7 +136,7 @@ function ComparisonTable() {
     { name: 'AI Chat', t1: '✗', t2: '✗', t3: '200 msg', t4: 'Unlimited' },
     { name: 'Predictive AI', t1: '✗', t2: '✗', t3: '✓', t4: '✓' },
     { name: 'Style Training', t1: '✗', t2: '✗', t3: '1 profile', t4: '3 profiles' },
-    { name: 'Team Members', t1: '✗', t2: '✗', t3: '✗', t4: '3' },
+    { name: 'Team access', t1: '✗', t2: '✗', t3: '1 member', t4: '3 members' },
     { name: 'API Access', t1: '✗', t2: '✗', t3: '✗', t4: '✓' },
   ];
 

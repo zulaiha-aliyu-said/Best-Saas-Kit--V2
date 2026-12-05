@@ -299,16 +299,27 @@ export async function checkStyleProfileLimit(userId: string, tier: number): Prom
 }
 
 /**
- * TEAM MEMBERS (Tier 4 only)
- * Tier 4: Up to 3 team members
+ * TEAM ACCESS
+ * Tier 3: 1 seat. Tier 4: 3 seats.
  */
 export async function getTeamMemberCount(userId: string): Promise<number> {
-  const result = await pool.query(
-    `SELECT COUNT(*) as count FROM team_members 
-     WHERE owner_user_id = $1 AND status IN ('invited', 'active')`,
-    [userId]
-  );
-  return parseInt(result.rows[0]?.count || '0');
+  try {
+    const result = await pool.query(
+      `SELECT COUNT(*)::int AS count FROM (
+         SELECT member_email AS email
+         FROM team_access_members
+         WHERE owner_id = $1 AND status = 'active'
+         UNION
+         SELECT invitee_email
+         FROM team_access_invites
+         WHERE owner_id = $1 AND status = 'pending' AND expires_at > NOW()
+       ) seats`,
+      [userId]
+    );
+    return parseInt(result.rows[0]?.count || '0', 10);
+  } catch {
+    return 0;
+  }
 }
 
 export async function checkTeamMemberLimit(userId: string, tier: number): Promise<{
@@ -317,18 +328,18 @@ export async function checkTeamMemberLimit(userId: string, tier: number): Promis
   limit: number;
   reason?: string;
 }> {
-  // Tier 1-3: Not allowed
-  if (tier < 4) {
+  // Tier 1-2: Not allowed
+  if (tier < 3) {
     return {
       allowed: false,
       current: 0,
       limit: 0,
-      reason: 'Team Collaboration is a Tier 4 feature',
+      reason: 'Team access is a Tier 3 feature',
     };
   }
 
   const current = await getTeamMemberCount(userId);
-  const limit = 3; // Tier 4: Up to 3 team members
+  const limit = tier >= 4 ? 3 : 1;
   
   if (current >= limit) {
     return {
@@ -384,8 +395,8 @@ export async function getUserUsageStats(userId: string, tier: number) {
     },
     teamMembers: {
       current: teamMembers,
-      limit: tier >= 4 ? 3 : 0,
-      tier_required: 4,
+      limit: tier >= 4 ? 3 : tier === 3 ? 1 : 0,
+      tier_required: 3,
     },
   };
 }
