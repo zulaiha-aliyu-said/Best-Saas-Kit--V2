@@ -7,6 +7,10 @@
     {
       "path": "/api/emails/automation?secret=$EMAIL_AUTOMATION_SECRET&type=all",
       "schedule": "0 9 * * 1"
+    },
+    {
+      "path": "/api/cron/schedule-dispatch",
+      "schedule": "0 * * * *"
     }
   ]
 }
