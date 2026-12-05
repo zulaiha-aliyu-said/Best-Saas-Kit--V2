@@ -132,7 +132,9 @@ export function LTDPricingCard({
             {tier.features.team_collaboration && (
               <FeatureItem 
                 enabled={tier.features.team_collaboration.enabled} 
-                text={`Team (${tier.features.team_collaboration.team_members} members)`} 
+                text={tier.features.team_collaboration.team_members === 1
+                  ? "Team access (1 member)"
+                  : `Team access (${tier.features.team_collaboration.team_members} members)`} 
               />
             )}
             

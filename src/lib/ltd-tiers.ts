@@ -297,6 +297,11 @@ export const LTD_TIER_3: LTDTierConfig = {
       max_pieces: 5,
       cost_credits: 0.9,
     },
+    team_collaboration: {
+      enabled: true,
+      team_members: 1,
+      role_based_permissions: false,
+    },
     processing_speed: 3,
     watermark: false,
     support_tier: 'priority_24hr',
@@ -592,10 +597,10 @@ export const FEATURE_COMPARISON_TABLE: FeatureComparison[] = [
     tier4: '✅ 3 profiles',
   },
   {
-    feature: 'Team Collaboration',
+    feature: 'Team access',
     tier1: false,
     tier2: false,
-    tier3: false,
+    tier3: '✅ 1 member',
     tier4: '✅ 3 members',
   },
   {

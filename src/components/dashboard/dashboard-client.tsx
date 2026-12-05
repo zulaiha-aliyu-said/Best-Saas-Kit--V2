@@ -26,7 +26,8 @@ import {
   DollarSign,
   Wallet,
   Gift,
-  Bot
+  Bot,
+  UserPlus
 } from "lucide-react"
 
 // Regular user navigation items (RepurposeAI)
@@ -37,6 +38,7 @@ const regularUserItems = [
   { name: "Competitors", href: "/dashboard/competitors", icon: Target },
   { name: "Trends", href: "/dashboard/trends", icon: BarChart3 },
   { name: "Schedule", href: "/dashboard/schedule", icon: Calendar },
+  { name: "Team", href: "/dashboard/team", icon: UserPlus },
   { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
   { name: "History", href: "/dashboard/history", icon: Home },
   { name: "LTD Pricing", href: "/dashboard/ltd-pricing", icon: DollarSign },
@@ -54,6 +56,7 @@ const adminUserItems = [
   { name: "Competitors", href: "/dashboard/competitors", icon: Target },
   { name: "Trends", href: "/dashboard/trends", icon: BarChart3 },
   { name: "Schedule", href: "/dashboard/schedule", icon: Calendar },
+  { name: "Team", href: "/dashboard/team", icon: UserPlus },
   { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
   { name: "History", href: "/dashboard/history", icon: Home },
   { name: "Users", href: "/dashboard/users", icon: Users },
@@ -68,9 +71,10 @@ interface DashboardClientProps {
   children: React.ReactNode
   session: any
   isAdmin: boolean
+  teamNotice?: string | null
 }
 
-export function DashboardClient({ children, session, isAdmin }: DashboardClientProps) {
+export function DashboardClient({ children, session, isAdmin, teamNotice }: DashboardClientProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   // Determine navigation items from server-provided isAdmin to avoid hydration mismatch
@@ -135,6 +139,11 @@ export function DashboardClient({ children, session, isAdmin }: DashboardClientP
       {/* Main content */}
       <div className="min-w-0 overflow-x-hidden lg:pl-64">
         {/* Top navigation */}
+        {teamNotice ? (
+          <div className="border-b border-border bg-muted px-6 py-2 text-sm text-foreground">
+            {teamNotice}
+          </div>
+        ) : null}
         <header className="bg-background border-b border-border">
           <div className="flex items-center justify-between h-16 px-6">
             <div className="flex items-center space-x-4">

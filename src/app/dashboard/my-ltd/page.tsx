@@ -394,7 +394,7 @@ export default async function MyLTDPage({ searchParams }: { searchParams?: Promi
                 'AI Performance Predictions': user.ltd_tier >= 3,
                 'AI Chat Assistant': user.ltd_tier >= 3,
                 'Style Training': user.ltd_tier >= 3,
-                'Team Collaboration': user.ltd_tier >= 4,
+                'Team access': user.ltd_tier >= 3,
                 'API Access': user.ltd_tier >= 4,
                 'White-label Options': user.ltd_tier >= 4,
               }).map(([feature, enabled]) => (

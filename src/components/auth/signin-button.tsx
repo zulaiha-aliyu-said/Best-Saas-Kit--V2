@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button"
 interface SignInButtonProps {
   children?: React.ReactNode
   className?: string
+  callbackUrl?: string
 }
 
-export function SignInButton({ children, className }: SignInButtonProps) {
+export function SignInButton({ children, className, callbackUrl = "/dashboard" }: SignInButtonProps) {
   const handleSignIn = async () => {
     try {
-      await signIn("google", { callbackUrl: "/dashboard" })
+      await signIn("google", { callbackUrl })
     } catch (error) {
       console.error("Sign in error:", error)
     }
