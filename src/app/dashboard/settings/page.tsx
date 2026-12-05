@@ -17,6 +17,7 @@ import { StyleTrainingComponent } from "@/components/style/style-training";
 import { StyleProfileComponent } from "@/components/style/style-profile";
 import { StyleTestComponent } from "@/components/style/style-test";
 import { UpgradePrompt } from "@/components/upgrade/UpgradePrompt";
+import { ApiAccessCard } from "@/components/settings/api-access-card";
 import { 
   User, 
   Bot, 
@@ -26,15 +27,10 @@ import {
   CreditCard, 
   Palette,
   Settings,
-  Key,
   Trash2,
   Download,
   Upload,
   Save,
-  Eye,
-  EyeOff,
-  Copy,
-  RefreshCw,
   PenTool
 } from "lucide-react";
 
@@ -110,7 +106,6 @@ export default function SettingsPage() {
   });
 
   const [isLoading, setIsLoading] = useState(false);
-  const [showApiKey, setShowApiKey] = useState(false);
   const [userTier, setUserTier] = useState<number>(1);
 
   useEffect(() => {
@@ -196,35 +191,6 @@ export default function SettingsPage() {
         ? prev.defaultPlatforms.filter(p => p !== platform)
         : [...prev.defaultPlatforms, platform]
     }));
-  };
-
-  const copyApiKey = () => {
-    navigator.clipboard.writeText("sk_user_••••••••••••••••••••••••••••");
-    toast({
-      title: "API Key copied",
-      description: "Your API key has been copied to clipboard.",
-    });
-  };
-
-  const regenerateApiKey = async () => {
-    try {
-      const response = await fetch('/api/users/regenerate-api-key', {
-        method: 'POST',
-      });
-      
-      if (response.ok) {
-        toast({
-          title: "API Key regenerated",
-          description: "Your API key has been regenerated successfully.",
-        });
-      }
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to regenerate API key.",
-        variant: "destructive",
-      });
-    }
   };
 
   const exportData = async () => {
@@ -489,38 +455,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Key className="h-5 w-5" />
-                <span>API Access</span>
-              </CardTitle>
-              <CardDescription>
-                Manage your API keys for integrations
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label>User API Key</Label>
-                  <p className="text-sm text-muted-foreground font-mono">
-                    {showApiKey ? "sk_user_••••••••••••••••••••••••••••" : "sk_user_••••••••••••••••••••••••••••"}
-                  </p>
-                </div>
-                <div className="flex space-x-2">
-                  <Button variant="outline" size="sm" onClick={() => setShowApiKey(!showApiKey)}>
-                    {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={copyApiKey}>
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={regenerateApiKey}>
-                    <RefreshCw className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <ApiAccessCard />
         </TabsContent>
 
         {/* Content Defaults */}
