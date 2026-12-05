@@ -1,12 +1,64 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { getUserByGoogleId } from '@/lib/database'
+import { getUserByGoogleId, pool } from '@/lib/database'
 import {
+  ensureScheduleWebhookTables,
   notifyEnabledWebhooks,
   saveScheduledPostForWebhooks,
 } from '@/lib/schedule-webhooks'
 
 export const runtime = 'edge'
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await auth()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const user = await getUserByGoogleId(session.user.id)
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 400 })
+    }
+
+    await ensureScheduleWebhookTables()
+    const { searchParams } = new URL(request.url)
+    const platform = searchParams.get('platform')
+    const status = searchParams.get('status')
+
+    const clauses = ['user_id = $1']
+    const values: Array<string> = [String(user.id)]
+
+    if (platform && platform !== 'all') {
+      values.push(platform)
+      clauses.push(`platform = $${values.length}`)
+    }
+    if (status && status !== 'all') {
+      values.push(status)
+      clauses.push(`status = $${values.length}`)
+    }
+
+    const result = await pool.query(
+      `SELECT *
+       FROM scheduled_posts
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY scheduled_time ASC`,
+      values
+    )
+
+    return NextResponse.json({
+      success: true,
+      posts: result.rows,
+      total: result.rows.length,
+    })
+  } catch (error) {
+    console.error('Error fetching scheduled posts:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch scheduled posts' },
+      { status: 500 }
+    )
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
