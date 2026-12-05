@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/cron/schedule-dispatch",
-      "schedule": "0 * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }
