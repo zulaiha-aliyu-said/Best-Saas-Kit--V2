@@ -69,6 +69,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { motion } from "framer-motion";
+import { ScheduleWebhookConnections } from "@/components/schedule/schedule-webhook-connections";
 
 interface TimingSlot {
   time: Date;
@@ -464,32 +465,60 @@ export default function SchedulePage(){
       return;
     }
 
-    // Create local post for fallback
-    const createLocalPost = () => {
-      const hashtagText = selectedHashtags.length > 0 ? `\n\n${selectedHashtags.map(tag => `#${tag}`).join(' ')}` : '';
-      const fullContent = postContent + hashtagText;
+    const hashtagText = selectedHashtags.length > 0 ? `\n\n${selectedHashtags.map(tag => `#${tag}`).join(' ')}` : '';
+    const fullContent = postContent + hashtagText;
+    const scheduledAt = scheduledDateTime || new Date();
+    const mediaUrls = mediaFiles.map(file => URL.createObjectURL(file));
 
+    const persistLocalPost = (id: string, content: string, date: Date, status: ScheduledPost['status'] = 'scheduled') => {
       const newPost: ScheduledPost = {
-        id: Date.now().toString(),
+        id,
         platform: postPlatform,
-        content: fullContent,
-        scheduledDate: scheduledDateTime || new Date(),
-        status: 'scheduled'
+        content,
+        scheduledDate: date,
+        status
       };
 
-      // Save to localStorage
       const existingPosts = JSON.parse(localStorage.getItem('scheduledPosts') || '[]');
       existingPosts.unshift(newPost);
       localStorage.setItem('scheduledPosts', JSON.stringify(existingPosts));
-
       setScheduledPosts(prev => [newPost, ...prev]);
-      
-      // Reset form
+    };
+
+    const resetForm = () => {
       setPostContent("");
       setMediaFiles([]);
       setSelectedHashtags([]);
       setScheduledDateTime(undefined);
       setIsAdvancedSchedulerOpen(false);
+    };
+
+    const syncToWebhooks = async (content: string) => {
+      try {
+        const response = await fetch('/api/schedule/posts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            platform: postPlatform,
+            content,
+            scheduledAt,
+            mediaUrls,
+            hashtags: selectedHashtags,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Webhook sync failed');
+        }
+        return data as {
+          post?: { id: string };
+          webhooks?: { sent: number; failed: number };
+          message?: string;
+        };
+      } catch (error) {
+        console.error('Webhook sync failed:', error);
+        return null;
+      }
     };
 
     try {
@@ -501,8 +530,8 @@ export default function SchedulePage(){
         body: JSON.stringify({
           platforms: [postPlatform],
           content: postContent,
-          scheduledAt: scheduledDateTime || new Date(),
-          mediaUrls: mediaFiles.map(file => URL.createObjectURL(file)),
+          scheduledAt,
+          mediaUrls,
           hashtags: selectedHashtags,
           location: postOptions.addLocation ? {
             name: postOptions.location
@@ -513,52 +542,62 @@ export default function SchedulePage(){
       const data = await response.json();
 
       if (response.ok) {
-        // Add to local state
-        const newPost: ScheduledPost = {
-          id: data.post.id,
-          platform: postPlatform,
-          content: data.post.text,
-          scheduledDate: new Date(data.post.scheduleDate),
-          status: data.post.status
-        };
-
-        // Save to localStorage
-        const existingPosts = JSON.parse(localStorage.getItem('scheduledPosts') || '[]');
-        existingPosts.unshift(newPost);
-        localStorage.setItem('scheduledPosts', JSON.stringify(existingPosts));
-
-        setScheduledPosts(prev => [newPost, ...prev]);
-        
-        // Reset form
-        setPostContent("");
-        setMediaFiles([]);
-        setSelectedHashtags([]);
-        setScheduledDateTime(undefined);
-        setIsAdvancedSchedulerOpen(false);
-        
-        toast.success(data.message || 'Post scheduled successfully!');
+        const webhookSync = await syncToWebhooks(data.post?.text || fullContent);
+        persistLocalPost(
+          data.post.id,
+          data.post.text,
+          new Date(data.post.scheduleDate || scheduledAt),
+          data.post.status
+        );
+        resetForm();
+        toast.success(
+          webhookSync?.webhooks?.sent
+            ? (webhookSync.message || 'Post scheduled and sent to Make/Zapier')
+            : (data.message || 'Post scheduled successfully!')
+        );
       } else if (data.planRequired) {
-        // Premium/Business Plan required - fall back to local scheduling
-        console.log('Ayrshare plan upgrade required, using local scheduling');
-        createLocalPost();
-        toast.info('Post scheduled locally. Upgrade to Premium Plan for Ayrshare integration.', {
-          duration: 5000,
-          action: {
-            label: 'Upgrade',
-            onClick: () => window.open(data.upgradeUrl, '_blank')
+        console.log('Ayrshare plan upgrade required, using local scheduling + webhooks');
+        const webhookSync = await syncToWebhooks(fullContent);
+        persistLocalPost(
+          webhookSync?.post?.id || Date.now().toString(),
+          fullContent,
+          scheduledAt
+        );
+        resetForm();
+        toast.info(
+          webhookSync?.webhooks?.sent
+            ? (webhookSync.message || 'Post scheduled and sent to Make/Zapier')
+            : 'Post scheduled locally. Connect Make or Zapier below to auto-post.',
+          {
+            duration: 5000,
+            action: data.upgradeUrl
+              ? {
+                  label: 'Upgrade',
+                  onClick: () => window.open(data.upgradeUrl, '_blank')
+                }
+              : undefined
           }
-        });
+        );
       } else {
         throw new Error(data.error || 'Failed to schedule post');
       }
     } catch (error) {
       console.error('Error scheduling post:', error);
-      
-      // Fall back to local scheduling on any error
-      createLocalPost();
-      toast.warning('Post scheduled locally (offline mode)', {
-        description: 'Your post has been saved locally and will appear in your scheduled posts list.'
-      });
+      const webhookSync = await syncToWebhooks(fullContent);
+      persistLocalPost(
+        webhookSync?.post?.id || Date.now().toString(),
+        fullContent,
+        scheduledAt
+      );
+      resetForm();
+      toast.warning(
+        webhookSync?.webhooks?.sent
+          ? (webhookSync.message || 'Post saved and sent to Make/Zapier')
+          : 'Post scheduled locally. Connect Make or Zapier below to auto-post.',
+        {
+          description: 'Your post is in the scheduled list. Auto-post needs a Make or Zapier webhook.'
+        }
+      );
     }
   };
 
@@ -1247,6 +1286,8 @@ export default function SchedulePage(){
           </Card>
         </motion.div>
       </div>
+
+      <ScheduleWebhookConnections />
 
       {/* Connected Social Accounts */}
       <Card className="border-0 bg-card shadow-sm">
