@@ -217,6 +217,8 @@ export default function StyleTrainingPage() {
       if (data.success) {
         setGeneratedContent(data.content)
         setStyleMatchScore(data.styleMatchScore)
+      } else {
+        alert(data.error || 'Failed to generate content. Please try again.')
       }
     } catch (error) {
       console.error('Error generating content:', error)
@@ -314,7 +316,7 @@ export default function StyleTrainingPage() {
               <Badge className="bg-purple-600">Tier 3+</Badge>
             </div>
             <p className="text-muted-foreground">
-              Train AI to write in your unique voice and style
+              Paste a writing sample, then generate new posts in that voice.
             </p>
           </div>
 
@@ -329,7 +331,7 @@ export default function StyleTrainingPage() {
               <DialogHeader>
                 <DialogTitle>Create Writing Style Profile</DialogTitle>
                 <DialogDescription>
-                  Provide a sample of your writing (100+ words) for AI to learn your style
+                  Paste at least 100 words of your own writing. New posts will follow this sample. Training uses 5 credits.
                 </DialogDescription>
               </DialogHeader>
 
@@ -447,6 +449,12 @@ export default function StyleTrainingPage() {
                   </div>
                 </div>
 
+                {Array.isArray(profile.common_phrases) && profile.common_phrases.length > 0 && (
+                  <p className="text-xs text-muted-foreground line-clamp-2">
+                    Repeats: {profile.common_phrases.slice(0, 3).join(', ')}
+                  </p>
+                )}
+
                 {/* Features */}
                 <div className="flex flex-wrap gap-2">
                   {profile.use_of_emojis && <Badge variant="outline" className="text-xs">😊 Emojis</Badge>}
@@ -480,7 +488,7 @@ export default function StyleTrainingPage() {
           <DialogHeader>
             <DialogTitle>Generate Content with "{selectedProfile?.name}"</DialogTitle>
             <DialogDescription>
-              AI will write in your trained style
+              The draft follows the writing sample saved on this profile. Generation uses 1 credit.
             </DialogDescription>
           </DialogHeader>
 
