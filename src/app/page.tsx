@@ -9,7 +9,6 @@ import FAQ from "@/components/landing/faq"
 import Footer from "@/components/landing/footer"
 import { SmoothScroll } from "@/components/ui/smooth-scroll"
 import { ScrollToTop } from "@/components/ui/scroll-to-top"
-import { BlackFridayBanner } from "@/components/landing/black-friday-banner"
 
 
 export default function Home() {
@@ -17,7 +16,6 @@ export default function Home() {
     <div className="min-h-screen">
 
       <SmoothScroll />
-      <BlackFridayBanner />
       <Navigation />
       <Hero />
       <Features />
