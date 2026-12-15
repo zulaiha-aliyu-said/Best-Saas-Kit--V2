@@ -221,49 +221,49 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Settings</h1>
           <p className="text-muted-foreground">
             Manage your account settings and preferences.
           </p>
         </div>
-        <Button onClick={savePreferences} disabled={isLoading}>
+        <Button onClick={savePreferences} disabled={isLoading} className="w-full shrink-0 sm:w-auto">
           <Save className="mr-2 h-4 w-4" />
           {isLoading ? "Saving..." : "Save Changes"}
         </Button>
       </div>
 
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className={`grid w-full ${userTier >= 3 ? 'grid-cols-7' : 'grid-cols-6'}`}>
-          <TabsTrigger value="profile" className="flex items-center gap-2">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+          <TabsTrigger value="profile" className="flex shrink-0 items-center gap-2">
             <User className="h-4 w-4" />
             Profile
           </TabsTrigger>
-          <TabsTrigger value="ai" className="flex items-center gap-2">
+          <TabsTrigger value="ai" className="flex shrink-0 items-center gap-2">
             <Bot className="h-4 w-4" />
             AI
           </TabsTrigger>
-          <TabsTrigger value="content" className="flex items-center gap-2">
+          <TabsTrigger value="content" className="flex shrink-0 items-center gap-2">
             <FileText className="h-4 w-4" />
             Content
           </TabsTrigger>
           {userTier >= 3 && (
-            <TabsTrigger value="style" className="flex items-center gap-2">
-              <PenTool className="h-4 w-4" />
+            <TabsTrigger value="style" className="flex shrink-0 items-center gap-1.5">
+              <PenTool className="h-4 w-4 shrink-0" />
               Writing Style
-              <Badge className="ml-1 bg-purple-600 text-[10px] px-1 py-0">Tier 3+</Badge>
+              <Badge className="bg-purple-600 px-1 py-0 text-[10px]">Tier 3+</Badge>
             </TabsTrigger>
           )}
-          <TabsTrigger value="notifications" className="flex items-center gap-2">
+          <TabsTrigger value="notifications" className="flex shrink-0 items-center gap-2">
             <Bell className="h-4 w-4" />
             Notifications
           </TabsTrigger>
-          <TabsTrigger value="privacy" className="flex items-center gap-2">
+          <TabsTrigger value="privacy" className="flex shrink-0 items-center gap-2">
             <Shield className="h-4 w-4" />
             Privacy
           </TabsTrigger>
-          <TabsTrigger value="billing" className="flex items-center gap-2">
+          <TabsTrigger value="billing" className="flex shrink-0 items-center gap-2">
             <CreditCard className="h-4 w-4" />
             Billing
           </TabsTrigger>
@@ -282,7 +282,7 @@ export default function SettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="name">Full Name</Label>
                   <Input
@@ -471,7 +471,7 @@ export default function SettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="tone">Default Tone</Label>
                   <Select value={preferences.defaultTone} onValueChange={(value) => setPreferences(prev => ({ ...prev, defaultTone: value }))}>

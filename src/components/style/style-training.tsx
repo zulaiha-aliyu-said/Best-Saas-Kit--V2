@@ -216,15 +216,15 @@ export function StyleTrainingComponent() {
           {/* File Upload */}
           <div className="space-y-2">
             <Label htmlFor="file-upload">Upload Text File</Label>
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Input
                 id="file-upload"
                 type="file"
                 accept=".txt,.md"
                 onChange={handleFileUpload}
-                className="flex-1"
+                className="w-full sm:flex-1"
               />
-              <Button variant="outline" onClick={addSample}>
+              <Button variant="outline" className="w-full shrink-0 sm:w-auto" onClick={addSample}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Sample
               </Button>
@@ -238,9 +238,9 @@ export function StyleTrainingComponent() {
 
           {/* Manual Samples */}
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <Label>Writing Samples ({samples.length}/10)</Label>
-              <Badge variant={samples.length >= 3 ? "default" : "secondary"}>
+              <Badge variant={samples.length >= 3 ? "default" : "secondary"} className="w-fit">
                 {samples.length >= 3 ? "Ready to analyze" : "Need at least 3 samples"}
               </Badge>
             </div>
@@ -259,7 +259,7 @@ export function StyleTrainingComponent() {
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor={`platform-${sample.id}`}>Platform</Label>
                       <Select
@@ -367,7 +367,7 @@ export function StyleTrainingComponent() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <Label className="text-green-700">Confidence Score</Label>
                     <p className="text-2xl font-bold text-green-800">

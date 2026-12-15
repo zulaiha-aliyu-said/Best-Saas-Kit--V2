@@ -242,7 +242,7 @@ export function StyleTestComponent() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className={`text-3xl font-bold ${getStyleMatchColor(testResult.style_match_score)}`}>
                     {testResult.style_match_score}%
@@ -251,7 +251,7 @@ export function StyleTestComponent() {
                     {getStyleMatchLabel(testResult.style_match_score)}
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="sm:text-right">
                   <div className="text-sm text-muted-foreground">Platform</div>
                   <Badge variant="outline">
                     {platforms.find(p => p.value === testResult.platform)?.label}
@@ -266,7 +266,7 @@ export function StyleTestComponent() {
             {/* Original Content */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg flex items-center space-x-2">
+                <CardTitle className="flex flex-wrap items-center gap-2 text-lg leading-snug">
                   <span>Original</span>
                   <Badge variant="outline">Your Input</Badge>
                 </CardTitle>
@@ -290,7 +290,7 @@ export function StyleTestComponent() {
             {/* Generated Content */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg flex items-center space-x-2">
+                <CardTitle className="flex flex-wrap items-center gap-2 text-lg leading-snug">
                   <span>Generated</span>
                   <Badge variant="default" className="bg-green-100 text-green-800">
                     Your Style Applied
@@ -337,14 +337,14 @@ export function StyleTestComponent() {
           {/* Actions */}
           <Card>
             <CardContent className="pt-6">
-              <div className="flex justify-between items-center">
-                <div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
                   <h3 className="font-medium">Want to test again?</h3>
                   <p className="text-sm text-muted-foreground">
                     Try different content or platforms to see how your style adapts
                   </p>
                 </div>
-                <Button variant="outline" onClick={() => {
+                <Button variant="outline" className="w-full shrink-0 sm:w-auto" onClick={() => {
                   setTestResult(null);
                   setTestContent("");
                 }}>
