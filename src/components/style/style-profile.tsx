@@ -196,8 +196,8 @@ export function StyleProfileComponent() {
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Status and Controls */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
               <div className="text-center">
                 <div className={`text-3xl font-bold ${getConfidenceColor(styleData.confidence_score)}`}>
                   {styleData.confidence_score}%
@@ -206,13 +206,13 @@ export function StyleProfileComponent() {
                   {getConfidenceLabel(styleData.confidence_score)}
                 </div>
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <div className="text-sm text-muted-foreground">Confidence Score</div>
-                <Progress value={styleData.confidence_score} className="w-32" />
+                <Progress value={styleData.confidence_score} className="w-full sm:w-32" />
               </div>
             </div>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-2">
               <Label htmlFor="style-toggle">Enable Style</Label>
               <Switch
                 id="style-toggle"
@@ -224,20 +224,20 @@ export function StyleProfileComponent() {
           </div>
 
           {/* Style Status */}
-          <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-            <div className="flex items-center space-x-2">
+          <div className="flex flex-col gap-3 rounded-lg bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               {styleData.style_enabled ? (
                 <>
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                  <span className="font-medium text-green-800">Style Active</span>
+                  <CheckCircle className="h-5 w-5 shrink-0 text-green-600" />
+                  <span className="font-medium text-green-800 dark:text-green-300">Style Active</span>
                   <Badge variant="default" className="bg-green-100 text-green-800">
                     Applied to Content Generation
                   </Badge>
                 </>
               ) : (
                 <>
-                  <AlertCircle className="h-5 w-5 text-yellow-600" />
-                  <span className="font-medium text-yellow-800">Style Disabled</span>
+                  <AlertCircle className="h-5 w-5 shrink-0 text-yellow-600" />
+                  <span className="font-medium text-yellow-800 dark:text-yellow-300">Style Disabled</span>
                   <Badge variant="secondary">
                     Not Applied
                   </Badge>
@@ -247,6 +247,7 @@ export function StyleProfileComponent() {
             <Button
               variant="outline"
               size="sm"
+              className="w-full shrink-0 sm:w-auto"
               onClick={() => setShowDetails(!showDetails)}
             >
               {showDetails ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -255,20 +256,20 @@ export function StyleProfileComponent() {
           </div>
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className="text-center">
-              <div className="text-2xl font-bold">{styleData.sample_count}</div>
-              <div className="text-sm text-muted-foreground">Samples</div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-4">
+            <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-center sm:text-center">
+              <div className="text-sm text-muted-foreground sm:order-2">Samples</div>
+              <div className="text-lg font-bold sm:order-1 sm:text-2xl">{styleData.sample_count}</div>
             </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold">{styleData.profile?.tone}</div>
-              <div className="text-sm text-muted-foreground">Tone</div>
+            <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-center sm:text-center">
+              <div className="text-sm text-muted-foreground sm:order-2">Tone</div>
+              <div className="text-right text-base font-bold leading-snug sm:order-1 sm:text-center sm:text-2xl">{styleData.profile?.tone}</div>
             </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold">
+            <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-center sm:text-center">
+              <div className="text-sm text-muted-foreground sm:order-2">Complexity</div>
+              <div className="text-right text-base font-bold capitalize leading-snug sm:order-1 sm:text-center sm:text-2xl">
                 {styleData.profile?.sentence_structure.complexity_level}
               </div>
-              <div className="text-sm text-muted-foreground">Complexity</div>
             </div>
           </div>
         </CardContent>
@@ -328,17 +329,17 @@ export function StyleProfileComponent() {
               <CardTitle className="text-lg">Sentence Structure</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm">Average Length</span>
                 <span className="font-medium">{styleData.profile.sentence_structure.avg_sentence_length} words</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm">Complexity</span>
                 <Badge variant="outline">
                   {styleData.profile.sentence_structure.complexity_level}
                 </Badge>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm">Questions</span>
                 <span className="font-medium">
                   {(styleData.profile.sentence_structure.question_frequency * 100).toFixed(1)}%
@@ -353,13 +354,13 @@ export function StyleProfileComponent() {
               <CardTitle className="text-lg">Emoji Usage</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm">Frequency</span>
                 <Badge variant="outline">
                   {styleData.profile.emoji_usage.frequency}
                 </Badge>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm">Placement</span>
                 <span className="font-medium">{styleData.profile.emoji_usage.placement_pattern}</span>
               </div>
@@ -424,14 +425,14 @@ export function StyleProfileComponent() {
       {/* Actions */}
       <Card>
         <CardContent className="pt-6">
-          <div className="flex justify-between items-center">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <h3 className="font-medium">Need to improve your style?</h3>
               <p className="text-sm text-muted-foreground">
                 Add more diverse writing samples to increase confidence score
               </p>
             </div>
-            <Button variant="outline" onClick={loadStyleProfile}>
+            <Button variant="outline" className="w-full shrink-0 sm:w-auto" onClick={loadStyleProfile}>
               <RefreshCw className="h-4 w-4 mr-2" />
               Refresh
             </Button>

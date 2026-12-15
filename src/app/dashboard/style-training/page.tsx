@@ -244,9 +244,9 @@ export default function StyleTrainingPage() {
     return (
       <div className="space-y-6">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Brain className="w-8 h-8 text-purple-600" />
-            <h1 className="text-3xl font-bold tracking-tight">"Talk Like Me" Style Training</h1>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Brain className="h-7 w-7 shrink-0 text-purple-600" />
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">"Talk Like Me" Style Training</h1>
             <Badge className="bg-purple-600">Tier 3+</Badge>
           </div>
           <p className="text-muted-foreground">
@@ -276,9 +276,9 @@ export default function StyleTrainingPage() {
     return (
       <div className="space-y-6">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Brain className="w-8 h-8 text-purple-600" />
-            <h1 className="text-3xl font-bold tracking-tight">"Talk Like Me" Style Training</h1>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Brain className="h-7 w-7 shrink-0 text-purple-600" />
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">"Talk Like Me" Style Training</h1>
           </div>
           <p className="text-muted-foreground">
             Train AI to write in your unique voice and style
@@ -306,11 +306,11 @@ export default function StyleTrainingPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Brain className="w-8 h-8 text-purple-600" />
-              <h1 className="text-3xl font-bold tracking-tight">"Talk Like Me" Style Training</h1>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Brain className="h-7 w-7 shrink-0 text-purple-600" />
+              <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">"Talk Like Me" Style Training</h1>
               <Badge className="bg-purple-600">Tier 3+</Badge>
             </div>
             <p className="text-muted-foreground">
@@ -320,12 +320,12 @@ export default function StyleTrainingPage() {
 
           <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
             <DialogTrigger asChild>
-              <Button className="bg-purple-600 hover:bg-purple-700">
+              <Button className="w-full shrink-0 bg-purple-600 hover:bg-purple-700 sm:w-auto">
                 <Plus className="w-4 h-4 mr-2" />
                 Create Style Profile
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-h-[90vh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create Writing Style Profile</DialogTitle>
                 <DialogDescription>
@@ -420,8 +420,8 @@ export default function StyleTrainingPage() {
           {profiles.map((profile) => (
             <Card key={profile.id} className="hover:shadow-lg transition-shadow">
               <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>{profile.name}</span>
+                <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-lg leading-snug">
+                  <span className="min-w-0 break-words">{profile.name}</span>
                   {profile.is_active && (
                     <Badge variant="outline" className="text-xs">Active</Badge>
                   )}
@@ -433,17 +433,17 @@ export default function StyleTrainingPage() {
               <CardContent className="space-y-4">
                 {/* Style Characteristics */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="text-muted-foreground">Tone:</span>
-                    <Badge variant="secondary">{profile.tone}</Badge>
+                    <Badge variant="secondary" className="max-w-full whitespace-normal">{profile.tone}</Badge>
                   </div>
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="text-muted-foreground">Vocabulary:</span>
                     <span className="capitalize">{profile.vocabulary_level}</span>
                   </div>
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="text-muted-foreground">Structure:</span>
-                    <span className="capitalize">{profile.sentence_structure}</span>
+                    <span className="min-w-0 break-words text-right capitalize">{profile.sentence_structure}</span>
                   </div>
                 </div>
 
@@ -476,9 +476,9 @@ export default function StyleTrainingPage() {
 
       {/* Generate Dialog */}
       <Dialog open={showGenerateDialog} onOpenChange={setShowGenerateDialog}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Generate Content with "{selectedProfile?.name}"</DialogTitle>
+        <DialogContent className="max-h-[90vh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto">
+          <DialogHeader className="pr-6">
+            <DialogTitle className="break-words">Generate Content with "{selectedProfile?.name}"</DialogTitle>
             <DialogDescription>
               AI will write in your trained style
             </DialogDescription>
@@ -512,7 +512,7 @@ export default function StyleTrainingPage() {
 
             {generatedContent && (
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <Label>Generated Content</Label>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="flex items-center gap-1">

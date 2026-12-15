@@ -145,21 +145,21 @@ export function DashboardClient({ children, session, isAdmin, teamNotice }: Dash
           </div>
         ) : null}
         <header className="bg-background border-b border-border">
-          <div className="flex items-center justify-between h-16 px-6">
-            <div className="flex items-center space-x-4">
+          <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden"
+                className="shrink-0 lg:hidden"
                 onClick={() => setSidebarOpen(true)}
               >
                 <Menu className="h-5 w-5" />
               </Button>
-              <h1 className="text-xl font-semibold">
+              <h1 className="hidden min-w-0 truncate text-base font-semibold sm:block sm:text-xl">
                 Welcome back, {session.user?.name?.split(' ')[0] || "User"}!
               </h1>
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <CreditsDisplay showRefresh />
               <NotificationBell />
               <ThemeToggle />
@@ -169,7 +169,7 @@ export function DashboardClient({ children, session, isAdmin, teamNotice }: Dash
         </header>
 
         {/* Page content */}
-        <main className="p-6">
+        <main className="p-4 pb-24 sm:p-6">
           {children}
           <div className="mt-10 text-center text-xs text-muted-foreground">
             💖 Built with love by Zulaiha Aliyu — Repurposely © 2025.
